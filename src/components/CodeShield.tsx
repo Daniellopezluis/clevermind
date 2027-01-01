@@ -120,6 +120,7 @@ export function CodeShield({
                 {revealed ? (
                   <motion.div
                     key={`revealed-${resetPulse}-${index}`}
+                    className="flex items-center justify-center"
                     initial={{ scale: 0.85, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{
@@ -134,6 +135,7 @@ export function CodeShield({
                 ) : phase === 'clearing' ? (
                   <motion.div
                     key={`clearing-${resetPulse}-${index}`}
+                    className="flex items-center justify-center"
                     initial={{ y: 0, scale: 1, opacity: 1 }}
                     animate={{ y: -14, scale: 0.72, opacity: 0 }}
                     transition={{
@@ -151,6 +153,7 @@ export function CodeShield({
                 ) : phase === 'placing' || phase === 'closing' ? (
                   <motion.div
                     key={`placing-${resetPulse}-${index}`}
+                    className="flex items-center justify-center"
                     initial={{ y: -16, scale: 1.12, opacity: 0 }}
                     animate={{ y: 0, scale: 1, opacity: 1 }}
                     transition={{
