@@ -106,9 +106,21 @@ export interface Translations {
     lostTitle: string;
     unlockedNext: (levelName: string, colorCount: number) => string;
     wonFinal: string;
+    dailyWonSubtitle: (puzzleNumber: number) => string;
+    dailyLostSubtitle: (puzzleNumber: number) => string;
     lostSubtitle: string;
     playAgain: string;
+    playSolo: string;
+    shareResult: string;
+    copiedResult: string;
     tryNext: (levelName: string, colorCount: number) => string;
+  };
+  daily: {
+    title: (puzzleNumber: number) => string;
+    subtitle: string;
+    badgeHeader: (puzzleNumber: number) => string;
+    solvedBadge: (turns: number, max: number) => string;
+    triedBadge: string;
   };
   difficulty: {
     title: string;
@@ -218,10 +230,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       unlockedNext: (levelName, colorCount) =>
         `You unlocked ${levelName} (${colorCount} colors).`,
       wonFinal: 'Clean deduction across the full board.',
+      dailyWonSubtitle: (n) =>
+        `Daily #${n} complete. Come back tomorrow for a new code.`,
+      dailyLostSubtitle: (n) =>
+        `Daily #${n} revealed. A new shared code arrives tomorrow.`,
       lostSubtitle: 'The walnut shield has opened to show the hidden code.',
       playAgain: 'Play again',
+      playSolo: 'Play solo',
+      shareResult: 'Share result',
+      copiedResult: 'Copied!',
       tryNext: (levelName, colorCount) =>
         `Try ${levelName} (${colorCount} colors)`,
+    },
+    daily: {
+      title: (n) => `Daily Puzzle #${n}`,
+      subtitle: 'Same 5-color code for everyone today',
+      badgeHeader: (n) => `Daily #${n}`,
+      solvedBadge: (turns, max) => `${turns}/${max}`,
+      triedBadge: 'Done',
     },
     difficulty: {
       title: 'Difficulty',
@@ -351,10 +377,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       unlockedNext: (levelName, colorCount) =>
         `Has desbloqueado ${levelName} (${colorCount} colores).`,
       wonFinal: 'Deducción impecable en el tablero completo.',
+      dailyWonSubtitle: (n) =>
+        `Diario #${n} completado. Mañana habrá un código nuevo.`,
+      dailyLostSubtitle: (n) =>
+        `Diario #${n} revelado. Mañana llega un nuevo código compartido.`,
       lostSubtitle: 'La cubierta de nogal se ha abierto para mostrar el código oculto.',
       playAgain: 'Jugar de nuevo',
+      playSolo: 'Modo libre',
+      shareResult: 'Compartir resultado',
+      copiedResult: '¡Copiado!',
       tryNext: (levelName, colorCount) =>
         `Probar ${levelName} (${colorCount} colores)`,
+    },
+    daily: {
+      title: (n) => `Reto Diario #${n}`,
+      subtitle: 'El mismo código de 5 colores para todos hoy',
+      badgeHeader: (n) => `Diario #${n}`,
+      solvedBadge: (turns, max) => `${turns}/${max}`,
+      triedBadge: 'Jugado',
     },
     difficulty: {
       title: 'Dificultad',

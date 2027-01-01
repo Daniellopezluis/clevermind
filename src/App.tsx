@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
+  CalendarDays,
+  Check,
   Lock,
   RefreshCw,
   Settings,
+  Share2,
   SlidersHorizontal,
   Trophy,
 } from 'lucide-react';
@@ -18,6 +21,16 @@ import { Peg } from './components/Peg';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
 import { getPalette } from './engine/colors';
+import {
+  buildShareText,
+  DAILY_CONFIG,
+  getDailyPuzzleNumber,
+  getDailySecretCode,
+  getTodayDateKey,
+  loadDailyProgress,
+  saveDailyProgress,
+  type DailyProgress,
+} from './engine/daily';
 import { evaluateGuess, generateSecretCode } from './engine/evaluator';
 import { LEVELS, levelToConfig } from './engine/levels';
 import { loadStats, recordGameOutcome } from './engine/storage';
@@ -58,6 +71,13 @@ function createEmptyRow(positions: number): Array<PegColorId | null> {
 }
 
 export function App() {
+  const [todayKey] = useState<string>(() => getTodayDateKey());
+  const dailyPuzzleNumber = useMemo(() => getDailyPuzzleNumber(todayKey), [todayKey]);
+  const [dailyProgress, setDailyProgress] = useState<DailyProgress | null>(() =>
+    loadDailyProgress(getTodayDateKey())
+  );
+  const [copiedShare, setCopiedShare] = useState<boolean>(false);
+
   const [stats, setStats] = useState<StatsData>(() => loadStats());
   const [config, setConfig] = useState<GameConfig>(() => levelToConfig(LEVELS[0]));
   const [secret, setSecret] = useState<PegColorId[]>(() =>
@@ -96,11 +116,66 @@ export function App() {
     saveLocale(next);
   };
 
+  const isDaily = config.levelId === 'daily';
   const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
   const activeLevel = useMemo(
     () => LEVELS.find((l) => l.id === config.levelId) ?? null,
     [config.levelId]
   );
+
+  const startDailyGame = useCallback(() => {
+    const saved = loadDailyProgress(todayKey);
+    const dailySecret = getDailySecretCode(todayKey);
+    setPreviousSecret(secret);
+    setWasRevealed(status !== 'playing');
+    setConfig(DAILY_CONFIG);
+    setSecret(dailySecret);
+    setHistory(saved?.history ?? []);
+    setCurrentGuess(createEmptyRow(DAILY_CONFIG.positions));
+    setSelectedSlot(0);
+    setStatus(saved?.status ?? 'playing');
+    setTrackedInputThisGame(false);
+    setCopiedShare(false);
+    if (!saved || saved.status === 'playing') {
+      setResetPulse((n) => n + 1);
+      setJustReset(true);
+    }
+  }, [todayKey, secret, status]);
+
+  const handleShareResult = useCallback(async () => {
+    const text = buildShareText({
+      locale,
+      puzzleNumber: dailyPuzzleNumber,
+      positions: config.positions,
+      maxAttempts: config.maxAttempts,
+      history,
+      won: status === 'won',
+    });
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedShare(true);
+      trackEvent('result_shared', {
+        puzzle: dailyPuzzleNumber,
+        won: status === 'won',
+        turns: history.length,
+      });
+      window.setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }, [locale, dailyPuzzleNumber, config.positions, config.maxAttempts, history, status]);
 
   const startNewGame = useCallback(
     (nextConfig: GameConfig) => {
@@ -317,11 +392,22 @@ export function App() {
 
     const won = feedback.exact === config.positions;
     const lost = !won && nextHistory.length >= config.maxAttempts;
+    const nextStatus: GameStatus = won ? 'won' : lost ? 'lost' : 'playing';
+
+    if (config.levelId === 'daily') {
+      const nextDaily: DailyProgress = {
+        dateKey: todayKey,
+        history: nextHistory,
+        status: nextStatus,
+      };
+      saveDailyProgress(nextDaily);
+      setDailyProgress(nextDaily);
+    }
 
     if (won) {
       setStatus('won');
       tactileAudio.playWin();
-      trackEvent('game_won', {
+      trackEvent(config.levelId === 'daily' ? 'daily_won' : 'game_won', {
         level: config.levelId ?? 'custom',
         colors: config.colorCount,
         turns: nextHistory.length,
@@ -336,7 +422,7 @@ export function App() {
     } else if (lost) {
       setStatus('lost');
       tactileAudio.playLoss();
-      trackEvent('game_lost', {
+      trackEvent(config.levelId === 'daily' ? 'daily_lost' : 'game_lost', {
         level: config.levelId ?? 'custom',
         colors: config.colorCount,
         turns: nextHistory.length,
@@ -353,7 +439,7 @@ export function App() {
       setCurrentGuess(createEmptyRow(config.positions));
       setSelectedSlot(0);
     }
-  }, [canCheck, currentGuess, secret, history, config]);
+  }, [canCheck, currentGuess, secret, history, config, todayKey]);
 
   // Keyboard shortcuts: 1-8 pick color, Backspace undo, Escape clear, Enter check
   useEffect(() => {
@@ -416,11 +502,15 @@ export function App() {
               : t.outcome.lostTitle}
           </h2>
           <p className="text-sm text-[#665445] mt-0.5">
-            {status === 'won'
-              ? nextLevel
-                ? t.outcome.unlockedNext(nextLevelName, nextLevel.colorCount)
-                : t.outcome.wonFinal
-              : t.outcome.lostSubtitle}
+            {isDaily
+              ? status === 'won'
+                ? t.outcome.dailyWonSubtitle(dailyPuzzleNumber)
+                : t.outcome.dailyLostSubtitle(dailyPuzzleNumber)
+              : status === 'won'
+                ? nextLevel
+                  ? t.outcome.unlockedNext(nextLevelName, nextLevel.colorCount)
+                  : t.outcome.wonFinal
+                : t.outcome.lostSubtitle}
           </p>
         </div>
         {status === 'won' && (
@@ -431,14 +521,35 @@ export function App() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
+        {isDaily && (
+          <button
+            type="button"
+            onClick={handleShareResult}
+            className="brass-button inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation"
+          >
+            {copiedShare ? (
+              <Check className="w-4 h-4 stroke-[2.4]" />
+            ) : (
+              <Share2 className="w-4 h-4" />
+            )}
+            <span>{copiedShare ? t.outcome.copiedResult : t.outcome.shareResult}</span>
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={() => startNewGame(config)}
-          className="brass-button px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation"
+          onClick={() =>
+            startNewGame(isDaily ? levelToConfig(LEVELS[0]) : config)
+          }
+          className={`${
+            isDaily
+              ? 'bg-[#523624] text-[#F4EDE0] hover:bg-[#644430] transition-colors'
+              : 'brass-button'
+          } px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation`}
         >
-          {t.outcome.playAgain}
+          {isDaily ? t.outcome.playSolo : t.outcome.playAgain}
         </button>
-        {status === 'won' && nextLevel && (
+        {!isDaily && status === 'won' && nextLevel && (
           <button
             type="button"
             onClick={() => startNewGame(levelToConfig(nextLevel))}
@@ -460,9 +571,11 @@ export function App() {
             Clevermind
           </h1>
           <span className="text-xs sm:text-sm text-[#665445] truncate">
-            {activeLevel
-              ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
-              : t.customBoardLabel}
+            {isDaily
+              ? t.daily.badgeHeader(dailyPuzzleNumber)
+              : activeLevel
+                ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
+                : t.customBoardLabel}
           </span>
         </div>
 
@@ -487,7 +600,7 @@ export function App() {
                   turnsPlayed: history.length,
                 });
               }
-              startNewGame(config);
+              startNewGame(isDaily ? levelToConfig(LEVELS[0]) : config);
             }}
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-manipulation ${
               justReset
@@ -663,6 +776,60 @@ export function App() {
             </div>
 
             <div className="flex flex-col gap-1.5">
+              {/* Daily Puzzle card */}
+              <button
+                type="button"
+                onClick={() => {
+                  trackEvent('level_selected', {
+                    level: 'daily',
+                    colors: DAILY_CONFIG.colorCount,
+                  });
+                  startDailyGame();
+                }}
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                  isDaily
+                    ? 'bg-[#523624] text-[#F4EDE0] ring-1 ring-[#C49A57]/60'
+                    : 'bg-[#E5D4B5]/70 hover:bg-[#DEC8A0]/80 text-[#2A1F17] ring-1 ring-[#C49A57]/35'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CalendarDays
+                    className={`w-4 h-4 shrink-0 ${
+                      isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+                    }`}
+                  />
+                  <div className="truncate">
+                    <div className="text-sm font-semibold leading-tight">
+                      {t.daily.title(dailyPuzzleNumber)}
+                    </div>
+                    <div
+                      className={`text-xs mt-0.5 ${
+                        isDaily ? 'text-[#DFCBB5]' : 'text-[#665445]'
+                      }`}
+                    >
+                      {t.daily.subtitle}
+                    </div>
+                  </div>
+                </div>
+
+                {dailyProgress && dailyProgress.status !== 'playing' && (
+                  <span
+                    className={`font-mono text-xs tabular-nums shrink-0 px-2 py-0.5 rounded-md ${
+                      isDaily
+                        ? 'bg-[#C49A57]/25 text-[#F0D39A]'
+                        : 'bg-[#523624]/12 text-[#523624]'
+                    }`}
+                  >
+                    {dailyProgress.status === 'won'
+                      ? t.daily.solvedBadge(
+                          dailyProgress.history.length,
+                          DAILY_CONFIG.maxAttempts
+                        )
+                      : t.daily.triedBadge}
+                  </span>
+                )}
+              </button>
+
               {LEVELS.map((level) => {
                 const isUnlocked = level.index <= stats.unlockedLevelIndex;
                 const isCurrent = config.levelId === level.id;
