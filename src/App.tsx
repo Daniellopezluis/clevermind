@@ -34,6 +34,24 @@ import type {
   StatsData,
 } from './engine/types';
 
+const RULES_SEEN_KEY = 'clevermind.rulesSeen.v1';
+
+function hasSeenRules(): boolean {
+  try {
+    return window.localStorage.getItem(RULES_SEEN_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markRulesSeen(): void {
+  try {
+    window.localStorage.setItem(RULES_SEEN_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function createEmptyRow(positions: number): Array<PegColorId | null> {
   return Array.from({ length: positions }, () => null);
 }
@@ -58,7 +76,7 @@ export function App() {
 
   const [soundOn, setSoundOn] = useState<boolean>(true);
   const [showSymbols, setShowSymbols] = useState<boolean>(false);
-  const [rulesOpen, setRulesOpen] = useState<boolean>(false);
+  const [rulesOpen, setRulesOpen] = useState<boolean>(() => !hasSeenRules());
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [customOpen, setCustomOpen] = useState<boolean>(false);
   const [resetPulse, setResetPulse] = useState<number>(0);
@@ -702,7 +720,10 @@ export function App() {
         open={rulesOpen}
         config={config}
         t={t}
-        onClose={() => setRulesOpen(false)}
+        onClose={() => {
+          markRulesSeen();
+          setRulesOpen(false);
+        }}
       />
 
       {/* Settings modal popup */}
