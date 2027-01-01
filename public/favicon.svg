@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Oiled walnut board gradient -->
+    <linearGradient id="walnut" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#684732" />
+      <stop offset="50%" stop-color="#4E3322" />
+      <stop offset="100%" stop-color="#382215" />
+    </linearGradient>
+
+    <!-- Recessed socket shadow -->
+    <radialGradient id="socket" cx="55%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="#26170E" />
+      <stop offset="70%" stop-color="#190E08" />
+      <stop offset="100%" stop-color="#120A05" />
+    </radialGradient>
+
+    <!-- 4 glazed ceramic peg gradients -->
+    <radialGradient id="peg-terracotta" cx="32%" cy="26%" r="72%">
+      <stop offset="0%" stop-color="#F08774" />
+      <stop offset="52%" stop-color="#C94A38" />
+      <stop offset="100%" stop-color="#7B2217" />
+    </radialGradient>
+
+    <radialGradient id="peg-cobalt" cx="32%" cy="26%" r="72%">
+      <stop offset="0%" stop-color="#679CE3" />
+      <stop offset="52%" stop-color="#2D5DA1" />
+      <stop offset="100%" stop-color="#16335E" />
+    </radialGradient>
+
+    <radialGradient id="peg-ochre" cx="32%" cy="26%" r="72%">
+      <stop offset="0%" stop-color="#F9D271" />
+      <stop offset="52%" stop-color="#D99B26" />
+      <stop offset="100%" stop-color="#87590B" />
+    </radialGradient>
+
+    <radialGradient id="peg-jade" cx="32%" cy="26%" r="72%">
+      <stop offset="0%" stop-color="#71BC9E" />
+      <stop offset="52%" stop-color="#3B7D63" />
+      <stop offset="100%" stop-color="#1C4636" />
+    </radialGradient>
+
+    <!-- Soft ceramic specular shine -->
+    <radialGradient id="shine" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52" />
+      <stop offset="72%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded walnut tile -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#walnut)" />
+  <!-- Subtle inner brass rim -->
+  <rect
+    x="14"
+    y="14"
+    width="484"
+    height="484"
+    rx="100"
+    fill="none"
+    stroke="#E2C38B"
+    stroke-opacity="0.28"
+    stroke-width="6"
+  />
+
+  <!-- Top-left: Terracotta -->
+  <circle cx="164" cy="164" r="82" fill="url(#socket)" />
+  <circle cx="164" cy="164" r="70" fill="url(#peg-terracotta)" />
+  <ellipse cx="139" cy="136" rx="24" ry="16" transform="rotate(-25 139 136)" fill="url(#shine)" />
+
+  <!-- Top-right: Cobalt -->
+  <circle cx="348" cy="164" r="82" fill="url(#socket)" />
+  <circle cx="348" cy="164" r="70" fill="url(#peg-cobalt)" />
+  <ellipse cx="323" cy="136" rx="24" ry="16" transform="rotate(-25 323 136)" fill="url(#shine)" />
+
+  <!-- Bottom-left: Ochre -->
+  <circle cx="164" cy="348" r="82" fill="url(#socket)" />
+  <circle cx="164" cy="348" r="70" fill="url(#peg-ochre)" />
+  <ellipse cx="139" cy="320" rx="24" ry="16" transform="rotate(-25 139 320)" fill="url(#shine)" />
+
+  <!-- Bottom-right: Jade -->
+  <circle cx="348" cy="348" r="82" fill="url(#socket)" />
+  <circle cx="348" cy="348" r="70" fill="url(#peg-jade)" />
+  <ellipse cx="323" cy="320" rx="24" ry="16" transform="rotate(-25 323 320)" fill="url(#shine)" />
+</svg>
