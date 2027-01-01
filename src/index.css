@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-linen: #EFE8DC;
+  --color-linen-deep: #E3D9C7;
+  --color-walnut-light: #6C4A33;
+  --color-walnut: #523624;
+  --color-walnut-dark: #3A2518;
+  --color-walnut-well: #2B1B11;
+  --color-brass-light: #E2C38B;
+  --color-brass: #C49A57;
+  --color-brass-dark: #8C6830;
+  --color-ink: #2A1F17;
+  --color-ink-muted: #665445;
+  --color-ivory: #F4EDE0;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    background-color: var(--color-linen);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgba(196, 154, 87, 0.35);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 2px;
+  }
+}
+
+/* Warm studio desk backdrop */
+.desk-surface {
+  background:
+    radial-gradient(ellipse 90% 70% at 25% 15%, #F8F3EA 0%, #EFE8DC 55%, #E2D7C4 100%);
+}
+
+/* Oiled walnut board surface */
+.walnut-board {
+  background:
+    linear-gradient(155deg, #644430 0%, #4E3322 48%, #3D2618 100%);
+  box-shadow:
+    0 24px 52px -12px rgba(42, 26, 15, 0.42),
+    0 8px 18px -6px rgba(42, 26, 15, 0.28),
+    inset 0 1px 0 rgba(255, 229, 198, 0.24),
+    inset 0 -2px 0 rgba(24, 13, 7, 0.45);
+}
+
+/* Subtle recessed board channel */
+.walnut-recess {
+  background: linear-gradient(180deg, #352115 0%, #3E271A 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(18, 10, 5, 0.65),
+    0 1px 0 rgba(255, 225, 192, 0.12);
+}
+
+/* Active guess row highlight on the walnut board */
+.walnut-row-active {
+  background: linear-gradient(180deg, rgba(196, 154, 87, 0.14) 0%, rgba(196, 154, 87, 0.07) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(226, 195, 139, 0.34),
+    0 2px 8px rgba(18, 10, 5, 0.22);
+}
+
+/* Machined circular peg socket */
+.peg-socket {
+  background: radial-gradient(circle at 55% 60%, #24160D 0%, #1A0F08 70%, #140B06 100%);
+  box-shadow:
+    inset 0 3px 5px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 2px rgba(255, 220, 185, 0.12),
+    0 1px 0 rgba(255, 226, 194, 0.14);
+}
+
+/* Active empty socket awaiting next peg */
+.peg-socket-next {
+  box-shadow:
+    inset 0 3px 5px rgba(0, 0, 0, 0.72),
+    0 0 0 2px rgba(226, 195, 139, 0.72);
+}
+
+/* Recessed feedback key-peg well */
+.feedback-well {
+  background: #2C1C12;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 225, 192, 0.12);
+}
+
+/* Small key-peg socket */
+.key-socket {
+  background: #1A0F08;
+  box-shadow:
+    inset 0 1.5px 2px rgba(0, 0, 0, 0.8),
+    0 0.5px 0 rgba(255, 225, 192, 0.1);
+}
+
+/* Brushed brass exact-match key peg */
+.key-peg-exact {
+  background: radial-gradient(circle at 32% 28%, #F4DFB0 0%, #C89D56 52%, #7D5922 100%);
+  box-shadow:
+    0 1.5px 3px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 250, 232, 0.65);
+}
+
+/* Warm ivory misplaced-color key peg */
+.key-peg-misplaced {
+  background: radial-gradient(circle at 32% 28%, #FFFDF8 0%, #E7DEC9 58%, #A5977E 100%);
+  box-shadow:
+    0 1.5px 3px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8);
+}
+
+/* Physical wooden shield covering secret code */
+.code-shield-lid {
+  background:
+    linear-gradient(175deg, #74513A 0%, #593B27 55%, #462D1D 100%);
+  box-shadow:
+    0 6px 14px rgba(18, 10, 5, 0.48),
+    inset 0 1px 0 rgba(255, 232, 206, 0.28),
+    inset 0 -2px 0 rgba(22, 12, 6, 0.5);
+}
+
+/* Tactile brass action button */
+.brass-button {
+  background: linear-gradient(180deg, #D9B372 0%, #B98C47 100%);
+  color: #26180E;
+  box-shadow:
+    0 3px 8px rgba(42, 26, 15, 0.28),
+    inset 0 1px 0 rgba(255, 245, 224, 0.55),
+    inset 0 -1px 0 rgba(110, 75, 26, 0.45);
+}
+
+.brass-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #E2BE7F 0%, #C49650 100%);
+}
+
+.brass-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 3px rgba(42, 26, 15, 0.28),
+    inset 0 1px 2px rgba(90, 60, 20, 0.35);
+}
+
+.brass-button:disabled {
+  background: linear-gradient(180deg, #8A745E 0%, #735F4C 100%);
+  color: rgba(244, 237, 224, 0.55);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Recessed peg tray on the linen desk */
+.tray-panel {
+  background: linear-gradient(180deg, #F7F2E8 0%, #ECE3D3 100%);
+  box-shadow:
+    0 12px 30px -10px rgba(48, 34, 22, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 0 0 1px rgba(92, 68, 48, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

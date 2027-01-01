@@ -1,0 +1,655 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  BookOpen,
+  Lock,
+  RefreshCw,
+  Settings,
+  SlidersHorizontal,
+  Trophy,
+} from 'lucide-react';
+import { tactileAudio } from './audio/tactileAudio';
+import { CodeShield } from './components/CodeShield';
+import { ColorTray } from './components/ColorTray';
+import { CustomBoardPanel } from './components/CustomBoardPanel';
+import { GuessRow } from './components/GuessRow';
+import { RulesModal } from './components/RulesModal';
+import { SettingsModal } from './components/SettingsModal';
+import { getPalette } from './engine/colors';
+import { evaluateGuess, generateSecretCode } from './engine/evaluator';
+import { LEVELS, levelToConfig } from './engine/levels';
+import { loadStats, recordGameOutcome } from './engine/storage';
+import {
+  loadInitialLocale,
+  saveLocale,
+  TRANSLATIONS,
+  type Locale,
+} from './i18n/translations';
+import type {
+  GameConfig,
+  GameStatus,
+  GuessEntry,
+  PegColorId,
+  StatsData,
+} from './engine/types';
+
+function createEmptyRow(positions: number): Array<PegColorId | null> {
+  return Array.from({ length: positions }, () => null);
+}
+
+export function App() {
+  const [stats, setStats] = useState<StatsData>(() => loadStats());
+  const [config, setConfig] = useState<GameConfig>(() => levelToConfig(LEVELS[0]));
+  const [secret, setSecret] = useState<PegColorId[]>(() =>
+    generateSecretCode(levelToConfig(LEVELS[0]))
+  );
+  const [previousSecret, setPreviousSecret] = useState<PegColorId[] | null>(null);
+  const [wasRevealed, setWasRevealed] = useState<boolean>(false);
+  const [history, setHistory] = useState<GuessEntry[]>([]);
+  const [currentGuess, setCurrentGuess] = useState<Array<PegColorId | null>>(() =>
+    createEmptyRow(LEVELS[0].positions)
+  );
+  const [selectedSlot, setSelectedSlot] = useState<number>(0);
+  const [status, setStatus] = useState<GameStatus>('playing');
+
+  const [locale, setLocale] = useState<Locale>(() => loadInitialLocale());
+  const t = TRANSLATIONS[locale];
+
+  const [soundOn, setSoundOn] = useState<boolean>(true);
+  const [showSymbols, setShowSymbols] = useState<boolean>(false);
+  const [rulesOpen, setRulesOpen] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [customOpen, setCustomOpen] = useState<boolean>(false);
+  const [resetPulse, setResetPulse] = useState<number>(0);
+  const [justReset, setJustReset] = useState<boolean>(false);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = t.docTitle;
+  }, [locale, t.docTitle]);
+
+  const handleSelectLocale = (next: Locale) => {
+    setLocale(next);
+    saveLocale(next);
+  };
+
+  const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
+  const activeLevel = useMemo(
+    () => LEVELS.find((l) => l.id === config.levelId) ?? null,
+    [config.levelId]
+  );
+
+  const startNewGame = useCallback(
+    (nextConfig: GameConfig) => {
+      setPreviousSecret(secret);
+      setWasRevealed(status !== 'playing');
+      setConfig(nextConfig);
+      setSecret(generateSecretCode(nextConfig));
+      setHistory([]);
+      setCurrentGuess(createEmptyRow(nextConfig.positions));
+      setSelectedSlot(0);
+      setStatus('playing');
+      setResetPulse((n) => n + 1);
+      setJustReset(true);
+    },
+    [secret, status]
+  );
+
+  useEffect(() => {
+    if (!justReset) return;
+    const timer = window.setTimeout(() => setJustReset(false), 1250);
+    return () => window.clearTimeout(timer);
+  }, [justReset, resetPulse]);
+
+  const toggleSound = () => {
+    setSoundOn((prev) => {
+      const next = !prev;
+      tactileAudio.setEnabled(next);
+      return next;
+    });
+  };
+
+  const findNextEmptySlot = useCallback(
+    (row: Array<PegColorId | null>, fromIndex: number) => {
+      for (let i = fromIndex; i < row.length; i++) {
+        if (row[i] === null) return i;
+      }
+      for (let i = 0; i < fromIndex; i++) {
+        if (row[i] === null) return i;
+      }
+      return Math.min(fromIndex, row.length - 1);
+    },
+    []
+  );
+
+  const handlePickColor = useCallback(
+    (colorId: PegColorId) => {
+      if (rulesOpen || settingsOpen) return;
+      if (status !== 'playing') return;
+
+      setCurrentGuess((prev) => {
+        const next = [...prev];
+        const target =
+          next[selectedSlot] === null
+            ? selectedSlot
+            : next.findIndex((c) => c === null);
+        const indexToFill = target === -1 ? selectedSlot : target;
+        next[indexToFill] = colorId;
+        const nextSlot = findNextEmptySlot(next, (indexToFill + 1) % next.length);
+        setSelectedSlot(nextSlot);
+        tactileAudio.playPegPlace(palette.findIndex((p) => p.id === colorId));
+        return next;
+      });
+    },
+    [status, selectedSlot, findNextEmptySlot, palette]
+  );
+
+  const handleSlotDrop = useCallback(
+    (slotIndex: number, colorId: PegColorId) => {
+      if (rulesOpen || settingsOpen) return;
+      if (status !== 'playing') return;
+      if (!palette.some((p) => p.id === colorId)) return;
+
+      setCurrentGuess((prev) => {
+        const next = [...prev];
+        next[slotIndex] = colorId;
+        setSelectedSlot(findNextEmptySlot(next, (slotIndex + 1) % next.length));
+        tactileAudio.playPegPlace(palette.findIndex((p) => p.id === colorId));
+        return next;
+      });
+    },
+    [status, palette, findNextEmptySlot]
+  );
+
+  const handleSlotClick = useCallback(
+    (slotIndex: number) => {
+      if (rulesOpen || settingsOpen) return;
+      if (status !== 'playing') return;
+
+      setCurrentGuess((prev) => {
+        if (prev[slotIndex] !== null) {
+          const next = [...prev];
+          next[slotIndex] = null;
+          setSelectedSlot(slotIndex);
+          tactileAudio.playPegRemove();
+          return next;
+        }
+        setSelectedSlot(slotIndex);
+        return prev;
+      });
+    },
+    [status]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (status !== 'playing') return;
+
+    setCurrentGuess((prev) => {
+      const lastFilled = [...prev].map((v, i) => (v !== null ? i : -1)).filter((i) => i >= 0);
+      if (lastFilled.length === 0) return prev;
+      const idx = lastFilled[lastFilled.length - 1];
+      const next = [...prev];
+      next[idx] = null;
+      setSelectedSlot(idx);
+      tactileAudio.playPegRemove();
+      return next;
+    });
+  }, [status]);
+
+  const handleClear = useCallback(() => {
+    if (status !== 'playing') return;
+    setCurrentGuess(createEmptyRow(config.positions));
+    setSelectedSlot(0);
+    tactileAudio.playPegRemove();
+  }, [status, config.positions]);
+
+  const canCheck =
+    status === 'playing' && currentGuess.every((peg) => peg !== null);
+  const canUndo = currentGuess.some((peg) => peg !== null);
+
+  const handleCheckRow = useCallback(() => {
+    if (!canCheck) return;
+    const finalizedGuess = currentGuess as PegColorId[];
+    const feedback = evaluateGuess(secret, finalizedGuess);
+    const nextHistory = [...history, { guess: finalizedGuess, feedback }];
+    setHistory(nextHistory);
+
+    const won = feedback.exact === config.positions;
+    const lost = !won && nextHistory.length >= config.maxAttempts;
+
+    if (won) {
+      setStatus('won');
+      tactileAudio.playWin();
+      setStats((prev) =>
+        recordGameOutcome(prev, {
+          won: true,
+          attemptsUsed: nextHistory.length,
+          levelId: config.levelId,
+        })
+      );
+    } else if (lost) {
+      setStatus('lost');
+      tactileAudio.playLoss();
+      setStats((prev) =>
+        recordGameOutcome(prev, {
+          won: false,
+          attemptsUsed: nextHistory.length,
+          levelId: config.levelId,
+        })
+      );
+    } else {
+      tactileAudio.playSubmit();
+      setCurrentGuess(createEmptyRow(config.positions));
+      setSelectedSlot(0);
+    }
+  }, [canCheck, currentGuess, secret, history, config]);
+
+  // Keyboard shortcuts: 1-8 pick color, Backspace undo, Escape clear, Enter check
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (rulesOpen || settingsOpen) return;
+      if (status !== 'playing') return;
+
+      const digit = Number(e.key);
+      if (digit >= 1 && digit <= palette.length) {
+        e.preventDefault();
+        handlePickColor(palette[digit - 1].id);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleClear();
+        return;
+      }
+      if (e.key === 'Enter' && canCheck) {
+        e.preventDefault();
+        handleCheckRow();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rulesOpen, settingsOpen, status, palette, handlePickColor, handleUndo, handleClear, handleCheckRow, canCheck]);
+
+  const nextLevel =
+    activeLevel && activeLevel.index + 1 < LEVELS.length
+      ? LEVELS[activeLevel.index + 1]
+      : null;
+
+  const nextLevelName = nextLevel
+    ? t.difficulty.levels[nextLevel.id] ?? nextLevel.name
+    : '';
+
+  const outcomeCard = status !== 'playing' && (
+    <motion.section
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.24 }}
+      className="tray-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3"
+      aria-live="polite"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-[#2A1F17]">
+            {status === 'won'
+              ? t.outcome.wonTitle(history.length)
+              : t.outcome.lostTitle}
+          </h2>
+          <p className="text-sm text-[#665445] mt-0.5">
+            {status === 'won'
+              ? nextLevel
+                ? t.outcome.unlockedNext(nextLevelName, nextLevel.colorCount)
+                : t.outcome.wonFinal
+              : t.outcome.lostSubtitle}
+          </p>
+        </div>
+        {status === 'won' && (
+          <span className="p-2 rounded-xl bg-[#C49A57]/20 text-[#8C6830]">
+            <Trophy className="w-5 h-5" />
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => startNewGame(config)}
+          className="brass-button px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation"
+        >
+          {t.outcome.playAgain}
+        </button>
+        {status === 'won' && nextLevel && (
+          <button
+            type="button"
+            onClick={() => startNewGame(levelToConfig(nextLevel))}
+            className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#523624] text-[#F4EDE0] hover:bg-[#644430] transition-colors cursor-pointer touch-manipulation"
+          >
+            {t.outcome.tryNext(nextLevelName, nextLevel.colorCount)}
+          </button>
+        )}
+      </div>
+    </motion.section>
+  );
+
+  return (
+    <div className="desk-surface min-h-dvh text-[#2A1F17] flex flex-col">
+      {/* Quiet single-row tabletop header */}
+      <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3.5 sm:pt-5 pb-2.5 sm:pb-3 flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2 sm:gap-3 min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#2A1F17] shrink-0">
+            Clevermind
+          </h1>
+          <span className="text-xs sm:text-sm text-[#665445] truncate">
+            {activeLevel
+              ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
+              : t.customBoardLabel}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={rulesOpen}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium bg-[#E6DCCB] text-[#3D2E23] hover:bg-[#DDD0BA] transition-colors cursor-pointer touch-manipulation"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{t.header.rules}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => startNewGame(config)}
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-manipulation ${
+              justReset
+                ? 'bg-[#523624] text-[#F0D39A]'
+                : 'bg-[#E6DCCB] text-[#3D2E23] hover:bg-[#DDD0BA]'
+            }`}
+            title={t.header.newBoard}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 transition-transform duration-300 ${
+                justReset ? 'rotate-180' : ''
+              }`}
+            />
+            <span className="hidden sm:inline">
+              {justReset ? t.header.freshCode : t.header.newBoard}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            aria-label={t.header.settings}
+            title={t.header.settings}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium bg-[#E6DCCB] text-[#3D2E23] hover:bg-[#DDD0BA] transition-colors cursor-pointer touch-manipulation"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{t.header.settings}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main tabletop spread */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pb-6 lg:pb-8 pt-1.5 sm:pt-2 grid grid-cols-1 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-5 lg:gap-8 items-start justify-center">
+        {/* Mobile outcome banner above board only when game ends */}
+        {status !== 'playing' && (
+          <div className="lg:hidden w-full max-w-[440px] mx-auto">
+            <AnimatePresence>{outcomeCard}</AnimatePresence>
+          </div>
+        )}
+
+        {/* Left: The Walnut Board */}
+        <div className="walnut-board rounded-[20px] sm:rounded-[22px] p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3 w-full max-w-[440px] mx-auto lg:mx-0">
+          {/* Physical sliding shield */}
+          <CodeShield
+            secret={secret}
+            previousSecret={previousSecret}
+            wasRevealed={wasRevealed}
+            status={status}
+            showSymbols={showSymbols}
+            resetPulse={resetPulse}
+            t={t}
+          />
+
+          {/* Subtle engraved brass divider */}
+          <div className="h-[1px] mx-2 bg-gradient-to-r from-transparent via-[#C49A57]/35 to-transparent" />
+
+          {/* Guess rows */}
+          <div className="flex flex-col gap-1" role="list" aria-label={t.row.listAria}>
+            {Array.from({ length: config.maxAttempts }).map((_, rowIdx) => {
+              const entry = history[rowIdx];
+              const isActive = status === 'playing' && rowIdx === history.length;
+              const pegs = entry
+                ? entry.guess
+                : isActive
+                  ? currentGuess
+                  : createEmptyRow(config.positions);
+
+              return (
+                <div key={rowIdx} role="listitem">
+                  <GuessRow
+                    rowNumber={rowIdx + 1}
+                    positions={config.positions}
+                    pegs={pegs}
+                    feedback={entry?.feedback}
+                    isActive={isActive}
+                    selectedSlot={selectedSlot}
+                    showSymbols={showSymbols}
+                    t={t}
+                    onSlotClick={handleSlotClick}
+                    onSlotDrop={handleSlotDrop}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          {/* Quiet key-pin legend along the lower board edge */}
+          <div className="pt-1.5 px-3 flex items-center justify-between text-[11px] text-[#DFCCB7]/85">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="key-peg-exact w-2.5 h-2.5 rounded-full inline-block" />
+              {t.legend.exactSpot}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="key-peg-misplaced w-2.5 h-2.5 rounded-full inline-block" />
+              {t.legend.wrongSpot}
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Ceramic Peg Tray (desktop), Outcome Banner, Progression & Custom */}
+        <div className="flex flex-col gap-5 w-full max-w-[440px] lg:max-w-none mx-auto">
+          {/* Desktop Win / Loss Tabletop Outcome Card — only rendered when game ends so Peg tray aligns flush with board top */}
+          {status !== 'playing' && (
+            <div className="hidden lg:block">
+              <AnimatePresence>{outcomeCard}</AnimatePresence>
+            </div>
+          )}
+
+          {/* Desktop Ceramic Peg Tray */}
+          <div className="hidden lg:block">
+            <ColorTray
+              palette={palette}
+              showSymbols={showSymbols}
+              canUndo={canUndo}
+              canCheck={canCheck}
+              disabled={status !== 'playing'}
+              t={t}
+              onPickColor={handlePickColor}
+              onUndo={handleUndo}
+              onClear={handleClear}
+              onCheck={handleCheckRow}
+            />
+          </div>
+
+          {/* Collapsible Custom Board panel */}
+          <AnimatePresence>
+            {customOpen && (
+              <motion.div
+                key="custom"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                transition={{ duration: 0.2 }}
+              >
+                <CustomBoardPanel
+                  currentConfig={config}
+                  t={t}
+                  onApply={(nextCfg) => startNewGame(nextCfg)}
+                  onClose={() => setCustomOpen(false)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Progressive Difficulty Ladder */}
+          <section
+            aria-label={t.difficulty.title}
+            className="tray-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold text-[#2A1F17]">
+                {t.difficulty.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCustomOpen((o) => !o)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#665445] hover:text-[#2A1F17] transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>{t.difficulty.customBoard}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {LEVELS.map((level) => {
+                const isUnlocked = level.index <= stats.unlockedLevelIndex;
+                const isCurrent = config.levelId === level.id;
+                const best = stats.bestAttemptsByLevel[level.id];
+                const levelName = t.difficulty.levels[level.id] ?? level.name;
+
+                return (
+                  <button
+                    key={level.id}
+                    type="button"
+                    disabled={!isUnlocked}
+                    title={isUnlocked ? undefined : t.difficulty.lockedTooltip}
+                    onClick={() => startNewGame(levelToConfig(level))}
+                    className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors ${
+                      isCurrent
+                        ? 'bg-[#523624] text-[#F4EDE0]'
+                        : isUnlocked
+                          ? 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17] cursor-pointer'
+                          : 'bg-[#E9DFCE]/40 text-[#8A7A6B] cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {!isUnlocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                      <div className="truncate">
+                        <div className="text-sm font-semibold leading-tight">
+                          {levelName}
+                        </div>
+                        <div
+                          className={`text-xs mt-0.5 ${
+                            isCurrent ? 'text-[#DFCBB5]' : 'text-[#665445]'
+                          }`}
+                        >
+                          {t.difficulty.levelSubtitle(
+                            level.positions,
+                            level.colorCount,
+                            level.maxAttempts
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {best !== undefined && (
+                      <span
+                        className={`font-mono text-xs tabular-nums shrink-0 ${
+                          isCurrent ? 'text-[#E2C38B]' : 'text-[#665445]'
+                        }`}
+                      >
+                        {t.difficulty.best(best)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Quiet footer stats strip */}
+            {stats.gamesPlayed > 0 && (
+              <div className="pt-2 mt-1 border-t border-[#523624]/10 flex items-center justify-between text-xs text-[#665445]">
+                <span>
+                  {t.difficulty.won}{' '}
+                  <strong className="font-mono tabular-nums text-[#2A1F17]">
+                    {stats.gamesWon}/{stats.gamesPlayed}
+                  </strong>
+                </span>
+                <span>
+                  {t.difficulty.streak}{' '}
+                  <strong className="font-mono tabular-nums text-[#2A1F17]">
+                    {stats.currentStreak}
+                  </strong>
+                  {stats.bestStreak > 1 && (
+                    <span> {t.difficulty.bestStreak(stats.bestStreak)}</span>
+                  )}
+                </span>
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+
+      {/* Mobile docked bottom peg tray so you never scroll between board and pegs */}
+      {status === 'playing' && (
+        <div className="lg:hidden sticky bottom-0 z-20 w-full max-w-[464px] mx-auto px-2 pt-2 bg-gradient-to-t from-[#E2D7C4] via-[#E2D7C4]/95 to-transparent">
+          <ColorTray
+            palette={palette}
+            showSymbols={showSymbols}
+            canUndo={canUndo}
+            canCheck={canCheck}
+            disabled={false}
+            t={t}
+            onPickColor={handlePickColor}
+            onUndo={handleUndo}
+            onClear={handleClear}
+            onCheck={handleCheckRow}
+          />
+        </div>
+      )}
+      {/* Rules modal popup */}
+      <RulesModal
+        open={rulesOpen}
+        config={config}
+        t={t}
+        onClose={() => setRulesOpen(false)}
+      />
+
+      {/* Settings modal popup */}
+      <SettingsModal
+        open={settingsOpen}
+        locale={locale}
+        soundOn={soundOn}
+        showSymbols={showSymbols}
+        t={t}
+        onSelectLocale={handleSelectLocale}
+        onToggleSound={toggleSound}
+        onToggleSymbols={() => setShowSymbols((s) => !s)}
+        onClose={() => setSettingsOpen(false)}
+      />
+    </div>
+  );
+}

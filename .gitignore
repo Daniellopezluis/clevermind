@@ -1,0 +1,16 @@
+# Dependencies & build output
+node_modules
+dist
+
+# Local environment & secrets
+.env
+.env.*
+*.local
+
+# Agent tooling & OS/editor files
+.agents/
+skills-lock.json
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+*.log
