@@ -8,7 +8,12 @@ const POLL_INTERVAL_MS = 10 * 60_000;
  * so players with an already-open tab see a gentle prompt when a new build deploys.
  */
 export function useVersionCheck(): boolean {
-  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('previewUpdate') === '1';
+    }
+    return false;
+  });
   const lastCheckedRef = useRef(0);
 
   useEffect(() => {

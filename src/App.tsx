@@ -1006,6 +1006,8 @@ export function App() {
             {Array.from({ length: config.maxAttempts }).map((_, rowIdx) => {
               const entry = history[rowIdx];
               const isActive = status === 'playing' && rowIdx === history.length;
+              const isWinningRow =
+                status === 'won' && rowIdx === history.length - 1;
               const pegs = entry
                 ? entry.guess
                 : isActive
@@ -1020,6 +1022,7 @@ export function App() {
                     pegs={pegs}
                     feedback={entry?.feedback}
                     isActive={isActive}
+                    isWinningRow={isWinningRow}
                     selectedSlot={selectedSlot}
                     hoveredSlot={isActive ? hoveredSlot : null}
                     draggingFromSlot={

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
+import { motion } from 'motion/react';
 import type { GuessFeedback, PegColorId } from '../engine/types';
 import type { Translations } from '../i18n/translations';
 import type { ActiveDrag } from './ColorTray';
@@ -11,6 +12,7 @@ interface GuessRowProps {
   pegs: Array<PegColorId | null>;
   feedback?: GuessFeedback;
   isActive: boolean;
+  isWinningRow?: boolean;
   selectedSlot: number;
   hoveredSlot: number | null;
   draggingFromSlot: number | null;
@@ -36,6 +38,7 @@ export function GuessRow({
   pegs,
   feedback,
   isActive,
+  isWinningRow = false,
   selectedSlot,
   hoveredSlot,
   draggingFromSlot,
@@ -140,7 +143,7 @@ export function GuessRow({
     <div
       ref={rowRef}
       className={`flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl transition-colors duration-200 scroll-mt-4 scroll-mb-44 ${
-        isActive ? 'walnut-row-active' : ''
+        isWinningRow ? 'walnut-row-won' : isActive ? 'walnut-row-active' : ''
       }`}
     >
       {/* Tabular row number */}
@@ -198,7 +201,21 @@ export function GuessRow({
               }`}
             >
               {colorId && (
-                <span
+                <motion.span
+                  animate={
+                    isWinningRow
+                      ? { y: [0, -11, 0], scale: [1, 1.12, 1] }
+                      : { y: 0, scale: 1 }
+                  }
+                  transition={
+                    isWinningRow
+                      ? {
+                          duration: 0.44,
+                          delay: 0.14 + slotIdx * 0.075,
+                          ease: [0.22, 1, 0.36, 1],
+                        }
+                      : { duration: 0.15 }
+                  }
                   className={`flex items-center justify-center ${
                     isBeingDragged ? 'opacity-30 transition-opacity' : ''
                   }`}
@@ -211,7 +228,7 @@ export function GuessRow({
                     label={t.colors[colorId]}
                     animateIn
                   />
-                </span>
+                </motion.span>
               )}
             </button>
           );
