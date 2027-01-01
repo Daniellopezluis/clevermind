@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronRight,
   Layers,
   RefreshCw,
@@ -21,6 +22,7 @@ import { ColorTray, type ActiveDrag } from './components/ColorTray';
 import { CustomBoardModal } from './components/CustomBoardModal';
 import { DifficultyModal } from './components/DifficultyModal';
 import { GuessRow } from './components/GuessRow';
+import { ModesModal } from './components/ModesModal';
 import { Peg } from './components/Peg';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -106,6 +108,7 @@ export function App() {
   const [shareOpen, setShareOpen] = useState<boolean>(false);
   const [challengeOpen, setChallengeOpen] = useState<boolean>(false);
   const [difficultyOpen, setDifficultyOpen] = useState<boolean>(false);
+  const [modesOpen, setModesOpen] = useState<boolean>(false);
 
   const [stats, setStats] = useState<StatsData>(() => loadStats());
   const [config, setConfig] = useState<GameConfig>(() =>
@@ -153,7 +156,13 @@ export function App() {
   const isChallenge = config.levelId === 'challenge';
   const isCustom = !isDaily && !isChallenge && !config.levelId;
   const anyModalOpen =
-    rulesOpen || settingsOpen || shareOpen || challengeOpen || difficultyOpen || customOpen;
+    rulesOpen ||
+    settingsOpen ||
+    shareOpen ||
+    challengeOpen ||
+    difficultyOpen ||
+    customOpen ||
+    modesOpen;
   const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
   const activeLevel = useMemo(
     () => LEVELS.find((l) => l.id === config.levelId) ?? null,
@@ -330,15 +339,50 @@ export function App() {
   );
 
   const handleDragEnd = useCallback(
-    (colorId: PegColorId, x: number, y: number, isTouch: boolean) => {
-      const slotIdx = findDropSlotAtPoint(x, y, isTouch);
+    (
+      colorId: PegColorId,
+      x: number,
+      y: number,
+      isTouch: boolean,
+      sourceSlot?: number
+    ) => {
+      const targetSlot = findDropSlotAtPoint(x, y, isTouch);
       setActiveDrag(null);
       setHoveredSlot(null);
-      if (slotIdx !== null) {
-        handleSlotDrop(slotIdx, colorId);
+
+      // Dragging an already-placed peg from the active row
+      if (sourceSlot !== undefined) {
+        if (targetSlot === null) {
+          // Dragged off the row -> remove peg
+          setCurrentGuess((prev) => {
+            const next = [...prev];
+            next[sourceSlot] = null;
+            setSelectedSlot(sourceSlot);
+            tactileAudio.playPegRemove();
+            return next;
+          });
+        } else if (targetSlot !== sourceSlot) {
+          // Dropped onto another socket -> swap / move
+          trackFirstInput('drag');
+          setCurrentGuess((prev) => {
+            const next = [...prev];
+            const displaced = next[targetSlot];
+            next[targetSlot] = next[sourceSlot];
+            next[sourceSlot] = displaced;
+            setSelectedSlot(findNextEmptySlot(next, (targetSlot + 1) % next.length));
+            tactileAudio.playPegPlace(palette.findIndex((p) => p.id === colorId));
+            return next;
+          });
+        }
+        return;
+      }
+
+      // Dragging a fresh peg from the tray
+      if (targetSlot !== null) {
+        handleSlotDrop(targetSlot, colorId);
       }
     },
-    [findDropSlotAtPoint, handleSlotDrop]
+    [findDropSlotAtPoint, handleSlotDrop, findNextEmptySlot, palette, trackFirstInput]
   );
 
   const handleSlotClick = useCallback(
@@ -593,22 +637,249 @@ export function App() {
     </motion.section>
   );
 
+  const currentModeLabel = isDaily
+    ? t.daily.badgeHeader(dailyPuzzleNumber)
+    : isChallenge
+      ? t.challenge.headerBadge
+      : activeLevel
+        ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
+        : t.customBoardLabel;
+
+  const renderModesBanners = (onPicked?: () => void) => (
+    <div className="flex flex-col gap-2">
+      {/* 1. Daily Puzzle */}
+      <button
+        type="button"
+        onClick={() => {
+          onPicked?.();
+          trackEvent('level_selected', {
+            level: 'daily',
+            colors: DAILY_CONFIG.colorCount,
+          });
+          startDailyGame();
+        }}
+        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+          isDaily
+            ? 'bg-[#523624] text-[#F4EDE0] ring-1 ring-[#C49A57]/60'
+            : 'bg-[#E5D4B5]/70 hover:bg-[#DEC8A0]/80 text-[#2A1F17] ring-1 ring-[#C49A57]/35'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <CalendarDays
+            className={`w-4 h-4 shrink-0 ${
+              isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold leading-tight">
+              {t.daily.title(dailyPuzzleNumber)}
+            </div>
+            <div
+              className={`text-xs mt-0.5 leading-snug ${
+                isDaily ? 'text-[#DFCBB5]' : 'text-[#665445]'
+              }`}
+            >
+              {dailyProgress && dailyProgress.status !== 'playing'
+                ? dailyProgress.status === 'won'
+                  ? t.daily.solvedBadge(dailyProgress.history.length)
+                  : t.daily.triedBadge
+                : t.daily.subtitle}
+            </div>
+          </div>
+        </div>
+
+        {dailyProgress && dailyProgress.status === 'won' ? (
+          <Check
+            className={`w-4 h-4 shrink-0 stroke-[2.4] ${
+              isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+            }`}
+          />
+        ) : (
+          <ChevronRight
+            className={`w-4 h-4 shrink-0 ${
+              isDaily ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+            }`}
+          />
+        )}
+      </button>
+
+      {/* 2. Challenge a Friend */}
+      <button
+        type="button"
+        onClick={() => {
+          onPicked?.();
+          setChallengeOpen(true);
+        }}
+        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+          isChallenge
+            ? 'bg-[#523624] text-[#F4EDE0]'
+            : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <Send
+            className={`w-4 h-4 shrink-0 ${
+              isChallenge ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold leading-tight">
+              {t.challenge.buttonTitle}
+            </div>
+            <div
+              className={`text-xs mt-0.5 leading-snug ${
+                isChallenge ? 'text-[#DFCBB5]' : 'text-[#665445]'
+              }`}
+            >
+              {t.challenge.buttonSubtitle}
+            </div>
+          </div>
+        </div>
+        <ChevronRight
+          className={`w-4 h-4 shrink-0 ${
+            isChallenge ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+          }`}
+        />
+      </button>
+
+      {/* 3. Difficulty selector (opens popup) */}
+      <button
+        type="button"
+        onClick={() => {
+          onPicked?.();
+          setDifficultyOpen(true);
+        }}
+        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+          activeLevel
+            ? 'bg-[#523624] text-[#F4EDE0]'
+            : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <Layers
+            className={`w-4 h-4 shrink-0 ${
+              activeLevel ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold leading-tight">
+              {t.difficulty.title}
+              {activeLevel
+                ? `: ${t.difficulty.levels[activeLevel.id] ?? activeLevel.name}`
+                : ''}
+            </div>
+            <div
+              className={`text-xs mt-0.5 leading-snug ${
+                activeLevel ? 'text-[#DFCBB5]' : 'text-[#665445]'
+              }`}
+            >
+              {activeLevel
+                ? t.difficulty.levelSubtitle(
+                    activeLevel.positions,
+                    activeLevel.colorCount,
+                    activeLevel.maxAttempts
+                  )
+                : t.difficulty.modalSubtitle}
+            </div>
+          </div>
+        </div>
+        <ChevronRight
+          className={`w-4 h-4 shrink-0 ${
+            activeLevel ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+          }`}
+        />
+      </button>
+
+      {/* 4. Custom Board (opens popup) */}
+      <button
+        type="button"
+        onClick={() => {
+          onPicked?.();
+          setCustomOpen(true);
+        }}
+        className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+          isCustom
+            ? 'bg-[#523624] text-[#F4EDE0]'
+            : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <SlidersHorizontal
+            className={`w-4 h-4 shrink-0 ${
+              isCustom ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold leading-tight">
+              {t.difficulty.customBoard}
+            </div>
+            <div
+              className={`text-xs mt-0.5 leading-snug ${
+                isCustom ? 'text-[#DFCBB5]' : 'text-[#665445]'
+              }`}
+            >
+              {isCustom
+                ? t.difficulty.levelSubtitle(
+                    config.positions,
+                    config.colorCount,
+                    config.maxAttempts
+                  )
+                : t.difficulty.customSubtitle}
+            </div>
+          </div>
+        </div>
+        <ChevronRight
+          className={`w-4 h-4 shrink-0 ${
+            isCustom ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+          }`}
+        />
+      </button>
+
+      {/* Quiet footer stats strip */}
+      {stats.gamesPlayed > 0 && (
+        <div className="pt-2.5 mt-1 border-t border-[#523624]/10 flex items-center justify-between text-xs text-[#665445]">
+          <span>
+            {t.difficulty.won}{' '}
+            <strong className="font-mono tabular-nums text-[#2A1F17]">
+              {stats.gamesWon}/{stats.gamesPlayed}
+            </strong>
+          </span>
+          <span>
+            {t.difficulty.streak}{' '}
+            <strong className="font-mono tabular-nums text-[#2A1F17]">
+              {stats.currentStreak}
+            </strong>
+            {stats.bestStreak > 1 && (
+              <span> {t.difficulty.bestStreak(stats.bestStreak)}</span>
+            )}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="desk-surface min-h-dvh text-[#2A1F17] flex flex-col">
       {/* Quiet single-row tabletop header */}
       <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3.5 sm:pt-5 pb-2.5 sm:pb-3 flex items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#2A1F17] shrink-0">
             Clevermind
           </h1>
-          <span className="text-xs sm:text-sm text-[#665445] truncate">
-            {isDaily
-              ? t.daily.badgeHeader(dailyPuzzleNumber)
-              : isChallenge
-                ? t.challenge.headerBadge
-                : activeLevel
-                  ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
-                  : t.customBoardLabel}
+          {/* Mobile: 1-tap mode switcher pill */}
+          <button
+            type="button"
+            onClick={() => setModesOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={modesOpen}
+            className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[#E6DCCB] text-[#3D2E23] hover:bg-[#DDD0BA] transition-colors cursor-pointer touch-manipulation truncate max-w-[140px]"
+          >
+            <span className="truncate">{currentModeLabel}</span>
+            <ChevronDown className="w-3 h-3 shrink-0" />
+          </button>
+          {/* Desktop: quiet mode label */}
+          <span className="hidden lg:inline text-sm text-[#665445] truncate">
+            {currentModeLabel}
           </span>
         </div>
 
@@ -713,9 +984,15 @@ export function App() {
                     isActive={isActive}
                     selectedSlot={selectedSlot}
                     hoveredSlot={isActive ? hoveredSlot : null}
+                    draggingFromSlot={
+                      isActive ? (activeDrag?.sourceSlot ?? null) : null
+                    }
                     showSymbols={showSymbols}
                     t={t}
                     onSlotClick={handleSlotClick}
+                    onSlotDragStart={handleDragStart}
+                    onSlotDragMove={handleDragMove}
+                    onSlotDragEnd={handleDragEnd}
                   />
                 </div>
               );
@@ -764,207 +1041,10 @@ export function App() {
 
           {/* Clean 4-banner Game Modes panel */}
           <section
-            aria-label="Game modes"
-            className="tray-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-2"
+            aria-label={t.header.modesTitle}
+            className="tray-panel rounded-2xl p-4 sm:p-5"
           >
-            {/* 1. Daily Puzzle */}
-            <button
-              type="button"
-              onClick={() => {
-                trackEvent('level_selected', {
-                  level: 'daily',
-                  colors: DAILY_CONFIG.colorCount,
-                });
-                startDailyGame();
-              }}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
-                isDaily
-                  ? 'bg-[#523624] text-[#F4EDE0] ring-1 ring-[#C49A57]/60'
-                  : 'bg-[#E5D4B5]/70 hover:bg-[#DEC8A0]/80 text-[#2A1F17] ring-1 ring-[#C49A57]/35'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <CalendarDays
-                  className={`w-4 h-4 shrink-0 ${
-                    isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                  }`}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold leading-tight">
-                    {t.daily.title(dailyPuzzleNumber)}
-                  </div>
-                  <div
-                    className={`text-xs mt-0.5 leading-snug ${
-                      isDaily ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                    }`}
-                  >
-                    {dailyProgress && dailyProgress.status !== 'playing'
-                      ? dailyProgress.status === 'won'
-                        ? t.daily.solvedBadge(dailyProgress.history.length)
-                        : t.daily.triedBadge
-                      : t.daily.subtitle}
-                  </div>
-                </div>
-              </div>
-
-              {dailyProgress && dailyProgress.status === 'won' ? (
-                <Check
-                  className={`w-4 h-4 shrink-0 stroke-[2.4] ${
-                    isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                  }`}
-                />
-              ) : (
-                <ChevronRight
-                  className={`w-4 h-4 shrink-0 ${
-                    isDaily ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
-                  }`}
-                />
-              )}
-            </button>
-
-            {/* 2. Challenge a Friend */}
-            <button
-              type="button"
-              onClick={() => setChallengeOpen(true)}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
-                isChallenge
-                  ? 'bg-[#523624] text-[#F4EDE0]'
-                  : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Send
-                  className={`w-4 h-4 shrink-0 ${
-                    isChallenge ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                  }`}
-                />
-                <div className="truncate">
-                  <div className="text-sm font-semibold leading-tight">
-                    {t.challenge.buttonTitle}
-                  </div>
-                  <div
-                    className={`text-xs mt-0.5 ${
-                      isChallenge ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                    }`}
-                  >
-                    {t.challenge.buttonSubtitle}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-4 h-4 shrink-0 ${
-                  isChallenge ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
-                }`}
-              />
-            </button>
-
-            {/* 3. Difficulty selector (opens popup) */}
-            <button
-              type="button"
-              onClick={() => setDifficultyOpen(true)}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
-                activeLevel
-                  ? 'bg-[#523624] text-[#F4EDE0]'
-                  : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Layers
-                  className={`w-4 h-4 shrink-0 ${
-                    activeLevel ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                  }`}
-                />
-                <div className="truncate">
-                  <div className="text-sm font-semibold leading-tight">
-                    {t.difficulty.title}
-                    {activeLevel
-                      ? `: ${t.difficulty.levels[activeLevel.id] ?? activeLevel.name}`
-                      : ''}
-                  </div>
-                  <div
-                    className={`text-xs mt-0.5 ${
-                      activeLevel ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                    }`}
-                  >
-                    {activeLevel
-                      ? t.difficulty.levelSubtitle(
-                          activeLevel.positions,
-                          activeLevel.colorCount,
-                          activeLevel.maxAttempts
-                        )
-                      : t.difficulty.modalSubtitle}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-4 h-4 shrink-0 ${
-                  activeLevel ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
-                }`}
-              />
-            </button>
-
-            {/* 4. Custom Board (opens popup) */}
-            <button
-              type="button"
-              onClick={() => setCustomOpen(true)}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
-                isCustom
-                  ? 'bg-[#523624] text-[#F4EDE0]'
-                  : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <SlidersHorizontal
-                  className={`w-4 h-4 shrink-0 ${
-                    isCustom ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                  }`}
-                />
-                <div className="truncate">
-                  <div className="text-sm font-semibold leading-tight">
-                    {t.difficulty.customBoard}
-                  </div>
-                  <div
-                    className={`text-xs mt-0.5 ${
-                      isCustom ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                    }`}
-                  >
-                    {isCustom
-                      ? t.difficulty.levelSubtitle(
-                          config.positions,
-                          config.colorCount,
-                          config.maxAttempts
-                        )
-                      : t.difficulty.customSubtitle}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-4 h-4 shrink-0 ${
-                  isCustom ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
-                }`}
-              />
-            </button>
-
-            {/* Quiet footer stats strip */}
-            {stats.gamesPlayed > 0 && (
-              <div className="pt-2.5 mt-1 border-t border-[#523624]/10 flex items-center justify-between text-xs text-[#665445]">
-                <span>
-                  {t.difficulty.won}{' '}
-                  <strong className="font-mono tabular-nums text-[#2A1F17]">
-                    {stats.gamesWon}/{stats.gamesPlayed}
-                  </strong>
-                </span>
-                <span>
-                  {t.difficulty.streak}{' '}
-                  <strong className="font-mono tabular-nums text-[#2A1F17]">
-                    {stats.currentStreak}
-                  </strong>
-                  {stats.bestStreak > 1 && (
-                    <span> {t.difficulty.bestStreak(stats.bestStreak)}</span>
-                  )}
-                </span>
-              </div>
-            )}
+            {renderModesBanners()}
           </section>
         </div>
       </main>
@@ -1086,6 +1166,15 @@ export function App() {
         }}
         onClose={() => setCustomOpen(false)}
       />
+      {/* Mobile 1-tap Game Modes modal popup */}
+      <ModesModal
+        open={modesOpen}
+        title={t.header.modesTitle}
+        closeAria={t.header.modesCloseAria}
+        onClose={() => setModesOpen(false)}
+      >
+        {renderModesBanners(() => setModesOpen(false))}
+      </ModesModal>
     </div>
   );
 }

@@ -53,6 +53,8 @@ export interface Translations {
     newBoard: string;
     freshCode: string;
     settings: string;
+    modesTitle: string;
+    modesCloseAria: string;
     switchLangTitle: string;
   };
   settings: {
@@ -200,6 +202,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       newBoard: 'New board',
       freshCode: 'Fresh code',
       settings: 'Settings',
+      modesTitle: 'Game modes',
+      modesCloseAria: 'Close game modes',
       switchLangTitle: 'Switch to Spanish',
     },
     settings: {
@@ -375,6 +379,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       newBoard: 'Nuevo tablero',
       freshCode: 'Nuevo código',
       settings: 'Ajustes',
+      modesTitle: 'Modos de juego',
+      modesCloseAria: 'Cerrar modos de juego',
       switchLangTitle: 'Cambiar a inglés',
     },
     settings: {

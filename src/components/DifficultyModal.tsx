@@ -56,11 +56,11 @@ export function DifficultyModal({
             onClick={(e) => e.stopPropagation()}
             className="tray-panel w-full max-w-sm rounded-2xl p-5 sm:p-6 flex flex-col gap-4 text-sm text-[#3D2E23]"
           >
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <h2
                   id="difficulty-modal-title"
-                  className="font-display text-xl font-semibold text-[#2A1F17]"
+                  className="font-display text-xl font-semibold text-[#2A1F17] leading-tight"
                 >
                   {t.difficulty.title}
                 </h2>
@@ -72,7 +72,7 @@ export function DifficultyModal({
                 type="button"
                 onClick={onClose}
                 aria-label={t.difficulty.closeAria}
-                className="p-1.5 rounded-lg text-[#665445] hover:text-[#2A1F17] hover:bg-[#E5DAC8] transition-colors cursor-pointer touch-manipulation"
+                className="-mr-1.5 -mt-0.5 p-1.5 rounded-lg text-[#665445] hover:text-[#2A1F17] hover:bg-[#E5DAC8] transition-colors cursor-pointer touch-manipulation shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

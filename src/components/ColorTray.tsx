@@ -9,6 +9,7 @@ export interface ActiveDrag {
   x: number;
   y: number;
   isTouch: boolean;
+  sourceSlot?: number;
 }
 
 interface ColorTrayProps {
@@ -159,7 +160,7 @@ export function ColorTray({
               }}
               aria-label={t.tray.placePegAria(localizedName, color.keyHint)}
               style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
-              className="group relative flex flex-col items-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-1.5 rounded-xl bg-[#E9DFCE]/80 hover:bg-[#E1D4BE] active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-grab active:cursor-grabbing select-none touch-none"
+              className="peg-tile group relative flex flex-col items-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-1.5 rounded-xl active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-grab active:cursor-grabbing select-none touch-none"
             >
               <Peg
                 colorId={color.id}

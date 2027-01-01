@@ -170,6 +170,32 @@
     0 0 0 1px rgba(92, 68, 48, 0.12);
 }
 
+/* Tactile linen tile pocket for ceramic pegs in the tray */
+.peg-tile {
+  background: linear-gradient(180deg, #F3ECE0 0%, #E7DCCB 100%);
+  box-shadow:
+    0 2px 5px rgba(56, 38, 22, 0.1),
+    0 1px 1px rgba(56, 38, 22, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -1px 0 rgba(92, 66, 44, 0.12);
+}
+
+.peg-tile:hover:not(:disabled) {
+  background: linear-gradient(180deg, #F6F0E5 0%, #E4D7C3 100%);
+  box-shadow:
+    0 4px 10px -2px rgba(56, 38, 22, 0.14),
+    0 1px 2px rgba(56, 38, 22, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(92, 66, 44, 0.14);
+}
+
+.peg-tile:active:not(:disabled) {
+  background: linear-gradient(180deg, #E3D7C4 0%, #ECE2D2 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(56, 38, 22, 0.16),
+    0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
