@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   CalendarDays,
-  Check,
   Lock,
   RefreshCw,
   Settings,
@@ -20,9 +19,9 @@ import { GuessRow } from './components/GuessRow';
 import { Peg } from './components/Peg';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
+import { ShareModal } from './components/ShareModal';
 import { getPalette } from './engine/colors';
 import {
-  buildShareText,
   DAILY_CONFIG,
   getDailyPuzzleNumber,
   getDailySecretCode,
@@ -76,7 +75,7 @@ export function App() {
   const [dailyProgress, setDailyProgress] = useState<DailyProgress | null>(() =>
     loadDailyProgress(getTodayDateKey())
   );
-  const [copiedShare, setCopiedShare] = useState<boolean>(false);
+  const [shareOpen, setShareOpen] = useState<boolean>(false);
 
   const [stats, setStats] = useState<StatsData>(() => loadStats());
   const [config, setConfig] = useState<GameConfig>(() => levelToConfig(LEVELS[0]));
@@ -135,47 +134,12 @@ export function App() {
     setSelectedSlot(0);
     setStatus(saved?.status ?? 'playing');
     setTrackedInputThisGame(false);
-    setCopiedShare(false);
+    setShareOpen(false);
     if (!saved || saved.status === 'playing') {
       setResetPulse((n) => n + 1);
       setJustReset(true);
     }
   }, [todayKey, secret, status]);
-
-  const handleShareResult = useCallback(async () => {
-    const text = buildShareText({
-      locale,
-      puzzleNumber: dailyPuzzleNumber,
-      positions: config.positions,
-      maxAttempts: config.maxAttempts,
-      history,
-      won: status === 'won',
-    });
-
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      }
-      setCopiedShare(true);
-      trackEvent('result_shared', {
-        puzzle: dailyPuzzleNumber,
-        won: status === 'won',
-        turns: history.length,
-      });
-      window.setTimeout(() => setCopiedShare(false), 2000);
-    } catch {
-      // Ignore clipboard failures
-    }
-  }, [locale, dailyPuzzleNumber, config.positions, config.maxAttempts, history, status]);
 
   const startNewGame = useCallback(
     (nextConfig: GameConfig) => {
@@ -524,15 +488,11 @@ export function App() {
         {isDaily && (
           <button
             type="button"
-            onClick={handleShareResult}
+            onClick={() => setShareOpen(true)}
             className="brass-button inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation"
           >
-            {copiedShare ? (
-              <Check className="w-4 h-4 stroke-[2.4]" />
-            ) : (
-              <Share2 className="w-4 h-4" />
-            )}
-            <span>{copiedShare ? t.outcome.copiedResult : t.outcome.shareResult}</span>
+            <Share2 className="w-4 h-4" />
+            <span>{t.outcome.shareResult}</span>
           </button>
         )}
 
@@ -975,6 +935,26 @@ export function App() {
         onToggleSound={toggleSound}
         onToggleSymbols={() => setShowSymbols((s) => !s)}
         onClose={() => setSettingsOpen(false)}
+      />
+      {/* Share result modal popup */}
+      <ShareModal
+        open={shareOpen}
+        locale={locale}
+        puzzleNumber={dailyPuzzleNumber}
+        positions={config.positions}
+        maxAttempts={config.maxAttempts}
+        history={history}
+        won={status === 'won'}
+        t={t}
+        onTrackShare={(channel) =>
+          trackEvent('result_shared', {
+            channel,
+            puzzle: dailyPuzzleNumber,
+            won: status === 'won',
+            turns: history.length,
+          })
+        }
+        onClose={() => setShareOpen(false)}
       />
     </div>
   );

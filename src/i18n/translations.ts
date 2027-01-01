@@ -122,6 +122,15 @@ export interface Translations {
     solvedBadge: (turns: number, max: number) => string;
     triedBadge: string;
   };
+  share: {
+    title: string;
+    closeAria: string;
+    copyText: string;
+    instagram: string;
+    igSaved: string;
+    x: string;
+    igHint: string;
+  };
   difficulty: {
     title: string;
     customBoard: string;
@@ -248,6 +257,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       badgeHeader: (n) => `Daily #${n}`,
       solvedBadge: (turns, max) => `${turns}/${max}`,
       triedBadge: 'Done',
+    },
+    share: {
+      title: 'Share result',
+      closeAria: 'Close share dialog',
+      copyText: 'Copy result',
+      instagram: 'Instagram',
+      igSaved: 'Story saved',
+      x: 'Post on X',
+      igHint: 'Instagram creates a 9:16 Story card image without spoiling the colors.',
     },
     difficulty: {
       title: 'Difficulty',
@@ -395,6 +413,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       badgeHeader: (n) => `Diario #${n}`,
       solvedBadge: (turns, max) => `${turns}/${max}`,
       triedBadge: 'Jugado',
+    },
+    share: {
+      title: 'Compartir resultado',
+      closeAria: 'Cerrar ventana para compartir',
+      copyText: 'Copiar resultado',
+      instagram: 'Instagram',
+      igSaved: 'Guardada',
+      x: 'Publicar en X',
+      igHint: 'Instagram genera una imagen 9:16 para tus Stories sin revelar los colores.',
     },
     difficulty: {
       title: 'Dificultad',
