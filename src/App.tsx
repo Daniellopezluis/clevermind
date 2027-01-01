@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Trophy,
 } from 'lucide-react';
+import { trackEvent } from './analytics/umami';
 import { tactileAudio } from './audio/tactileAudio';
 import { CodeShield } from './components/CodeShield';
 import { ColorTray, type ActiveDrag } from './components/ColorTray';
@@ -92,6 +93,7 @@ export function App() {
   const handleSelectLocale = (next: Locale) => {
     setLocale(next);
     saveLocale(next);
+    trackEvent('language_changed', { locale: next });
   };
 
   const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
@@ -307,6 +309,11 @@ export function App() {
     if (won) {
       setStatus('won');
       tactileAudio.playWin();
+      trackEvent('game_won', {
+        level: config.levelId ?? 'custom',
+        colors: config.colorCount,
+        turns: nextHistory.length,
+      });
       setStats((prev) =>
         recordGameOutcome(prev, {
           won: true,
@@ -317,6 +324,11 @@ export function App() {
     } else if (lost) {
       setStatus('lost');
       tactileAudio.playLoss();
+      trackEvent('game_lost', {
+        level: config.levelId ?? 'custom',
+        colors: config.colorCount,
+        turns: nextHistory.length,
+      });
       setStats((prev) =>
         recordGameOutcome(prev, {
           won: false,
@@ -456,7 +468,13 @@ export function App() {
 
           <button
             type="button"
-            onClick={() => startNewGame(config)}
+            onClick={() => {
+              trackEvent('new_board', {
+                level: config.levelId ?? 'custom',
+                turnsPlayed: history.length,
+              });
+              startNewGame(config);
+            }}
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-manipulation ${
               justReset
                 ? 'bg-[#523624] text-[#F0D39A]'
@@ -597,7 +615,14 @@ export function App() {
                 <CustomBoardPanel
                   currentConfig={config}
                   t={t}
-                  onApply={(nextCfg) => startNewGame(nextCfg)}
+                  onApply={(nextCfg) => {
+                    trackEvent('custom_board_started', {
+                      positions: nextCfg.positions,
+                      colors: nextCfg.colorCount,
+                      turns: nextCfg.maxAttempts,
+                    });
+                    startNewGame(nextCfg);
+                  }}
                   onClose={() => setCustomOpen(false)}
                 />
               </motion.div>
@@ -636,7 +661,13 @@ export function App() {
                     type="button"
                     disabled={!isUnlocked}
                     title={isUnlocked ? undefined : t.difficulty.lockedTooltip}
-                    onClick={() => startNewGame(levelToConfig(level))}
+                    onClick={() => {
+                      trackEvent('level_selected', {
+                        level: level.id,
+                        colors: level.colorCount,
+                      });
+                      startNewGame(levelToConfig(level));
+                    }}
                     className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors ${
                       isCurrent
                         ? 'bg-[#523624] text-[#F4EDE0]'
@@ -761,7 +792,13 @@ export function App() {
         t={t}
         onSelectLocale={handleSelectLocale}
         onToggleSound={toggleSound}
-        onToggleSymbols={() => setShowSymbols((s) => !s)}
+        onToggleSymbols={() =>
+          setShowSymbols((s) => {
+            const next = !s;
+            trackEvent('symbols_toggled', { enabled: next });
+            return next;
+          })
+        }
         onClose={() => setSettingsOpen(false)}
       />
     </div>
