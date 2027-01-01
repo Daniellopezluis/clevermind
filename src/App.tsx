@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   CalendarDays,
+  Check,
   ChevronRight,
   Layers,
   RefreshCw,
@@ -782,38 +783,42 @@ export function App() {
                   : 'bg-[#E5D4B5]/70 hover:bg-[#DEC8A0]/80 text-[#2A1F17] ring-1 ring-[#C49A57]/35'
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <CalendarDays
                   className={`w-4 h-4 shrink-0 ${
                     isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
                   }`}
                 />
-                <div className="truncate">
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold leading-tight">
                     {t.daily.title(dailyPuzzleNumber)}
                   </div>
                   <div
-                    className={`text-xs mt-0.5 ${
+                    className={`text-xs mt-0.5 leading-snug ${
                       isDaily ? 'text-[#DFCBB5]' : 'text-[#665445]'
                     }`}
                   >
-                    {t.daily.subtitle}
+                    {dailyProgress && dailyProgress.status !== 'playing'
+                      ? dailyProgress.status === 'won'
+                        ? t.daily.solvedBadge(dailyProgress.history.length)
+                        : t.daily.triedBadge
+                      : t.daily.subtitle}
                   </div>
                 </div>
               </div>
 
-              {dailyProgress && dailyProgress.status !== 'playing' && (
-                <span
-                  className={`text-xs font-medium shrink-0 px-2 py-0.5 rounded-md ${
-                    isDaily
-                      ? 'bg-[#C49A57]/25 text-[#F0D39A]'
-                      : 'bg-[#523624]/12 text-[#523624]'
+              {dailyProgress && dailyProgress.status === 'won' ? (
+                <Check
+                  className={`w-4 h-4 shrink-0 stroke-[2.4] ${
+                    isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
                   }`}
-                >
-                  {dailyProgress.status === 'won'
-                    ? t.daily.solvedBadge(dailyProgress.history.length)
-                    : t.daily.triedBadge}
-                </span>
+                />
+              ) : (
+                <ChevronRight
+                  className={`w-4 h-4 shrink-0 ${
+                    isDaily ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+                  }`}
+                />
               )}
             </button>
 
