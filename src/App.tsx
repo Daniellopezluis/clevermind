@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Lock,
   RefreshCw,
+  Send,
   Settings,
   Share2,
   SlidersHorizontal,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { trackEvent } from './analytics/umami';
 import { tactileAudio } from './audio/tactileAudio';
+import { ChallengeModal } from './components/ChallengeModal';
 import { CodeShield } from './components/CodeShield';
 import { ColorTray, type ActiveDrag } from './components/ColorTray';
 import { CustomBoardPanel } from './components/CustomBoardPanel';
@@ -20,6 +22,11 @@ import { Peg } from './components/Peg';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShareModal } from './components/ShareModal';
+import {
+  challengeToConfig,
+  decodeChallenge,
+  type ChallengePayload,
+} from './engine/challenge';
 import { getPalette } from './engine/colors';
 import {
   DAILY_CONFIG,
@@ -65,28 +72,51 @@ function markRulesSeen(): void {
   }
 }
 
+function readChallengeFromUrl(): ChallengePayload | null {
+  if (typeof window === 'undefined') return null;
+  const token = new URLSearchParams(window.location.search).get('c');
+  return token ? decodeChallenge(token) : null;
+}
+
+function clearChallengeFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('c')) {
+    url.searchParams.delete('c');
+    window.history.replaceState(null, '', url.toString());
+  }
+}
+
 function createEmptyRow(positions: number): Array<PegColorId | null> {
   return Array.from({ length: positions }, () => null);
 }
 
 export function App() {
+  const [initialChallenge] = useState<ChallengePayload | null>(() =>
+    readChallengeFromUrl()
+  );
   const [todayKey] = useState<string>(() => getTodayDateKey());
   const dailyPuzzleNumber = useMemo(() => getDailyPuzzleNumber(todayKey), [todayKey]);
   const [dailyProgress, setDailyProgress] = useState<DailyProgress | null>(() =>
     loadDailyProgress(getTodayDateKey())
   );
   const [shareOpen, setShareOpen] = useState<boolean>(false);
+  const [challengeOpen, setChallengeOpen] = useState<boolean>(false);
 
   const [stats, setStats] = useState<StatsData>(() => loadStats());
-  const [config, setConfig] = useState<GameConfig>(() => levelToConfig(LEVELS[0]));
+  const [config, setConfig] = useState<GameConfig>(() =>
+    initialChallenge ? challengeToConfig(initialChallenge) : levelToConfig(LEVELS[0])
+  );
   const [secret, setSecret] = useState<PegColorId[]>(() =>
-    generateSecretCode(levelToConfig(LEVELS[0]))
+    initialChallenge
+      ? initialChallenge.secret
+      : generateSecretCode(levelToConfig(LEVELS[0]))
   );
   const [previousSecret, setPreviousSecret] = useState<PegColorId[] | null>(null);
   const [wasRevealed, setWasRevealed] = useState<boolean>(false);
   const [history, setHistory] = useState<GuessEntry[]>([]);
   const [currentGuess, setCurrentGuess] = useState<Array<PegColorId | null>>(() =>
-    createEmptyRow(LEVELS[0].positions)
+    createEmptyRow(initialChallenge ? initialChallenge.positions : LEVELS[0].positions)
   );
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
   const [status, setStatus] = useState<GameStatus>('playing');
@@ -116,6 +146,8 @@ export function App() {
   };
 
   const isDaily = config.levelId === 'daily';
+  const isChallenge = config.levelId === 'challenge';
+  const anyModalOpen = rulesOpen || settingsOpen || shareOpen || challengeOpen;
   const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
   const activeLevel = useMemo(
     () => LEVELS.find((l) => l.id === config.levelId) ?? null,
@@ -123,6 +155,7 @@ export function App() {
   );
 
   const startDailyGame = useCallback(() => {
+    clearChallengeFromUrl();
     const saved = loadDailyProgress(todayKey);
     const dailySecret = getDailySecretCode(todayKey);
     setPreviousSecret(secret);
@@ -143,6 +176,7 @@ export function App() {
 
   const startNewGame = useCallback(
     (nextConfig: GameConfig) => {
+      clearChallengeFromUrl();
       setPreviousSecret(secret);
       setWasRevealed(status !== 'playing');
       setConfig(nextConfig);
@@ -196,7 +230,7 @@ export function App() {
 
   const handlePickColor = useCallback(
     (colorId: PegColorId, method: 'tap' | 'keyboard' = 'tap') => {
-      if (rulesOpen || settingsOpen) return;
+      if (anyModalOpen) return;
       if (status !== 'playing') return;
       trackFirstInput(method);
 
@@ -214,12 +248,12 @@ export function App() {
         return next;
       });
     },
-    [rulesOpen, settingsOpen, status, selectedSlot, findNextEmptySlot, palette, trackFirstInput]
+    [anyModalOpen, status, selectedSlot, findNextEmptySlot, palette, trackFirstInput]
   );
 
   const handleSlotDrop = useCallback(
     (slotIndex: number, colorId: PegColorId) => {
-      if (rulesOpen || settingsOpen) return;
+      if (anyModalOpen) return;
       if (status !== 'playing') return;
       if (!palette.some((p) => p.id === colorId)) return;
       trackFirstInput('drag');
@@ -232,7 +266,7 @@ export function App() {
         return next;
       });
     },
-    [rulesOpen, settingsOpen, status, palette, findNextEmptySlot, trackFirstInput]
+    [anyModalOpen, status, palette, findNextEmptySlot, trackFirstInput]
   );
 
   const findDropSlotAtPoint = useCallback((x: number, y: number, isTouch: boolean): number | null => {
@@ -371,11 +405,19 @@ export function App() {
     if (won) {
       setStatus('won');
       tactileAudio.playWin();
-      trackEvent(config.levelId === 'daily' ? 'daily_won' : 'game_won', {
-        level: config.levelId ?? 'custom',
-        colors: config.colorCount,
-        turns: nextHistory.length,
-      });
+      trackEvent(
+        config.levelId === 'daily'
+          ? 'daily_won'
+          : config.levelId === 'challenge'
+            ? 'challenge_completed'
+            : 'game_won',
+        {
+          level: config.levelId ?? 'custom',
+          colors: config.colorCount,
+          turns: nextHistory.length,
+          won: true,
+        }
+      );
       setStats((prev) =>
         recordGameOutcome(prev, {
           won: true,
@@ -386,11 +428,19 @@ export function App() {
     } else if (lost) {
       setStatus('lost');
       tactileAudio.playLoss();
-      trackEvent(config.levelId === 'daily' ? 'daily_lost' : 'game_lost', {
-        level: config.levelId ?? 'custom',
-        colors: config.colorCount,
-        turns: nextHistory.length,
-      });
+      trackEvent(
+        config.levelId === 'daily'
+          ? 'daily_lost'
+          : config.levelId === 'challenge'
+            ? 'challenge_completed'
+            : 'game_lost',
+        {
+          level: config.levelId ?? 'custom',
+          colors: config.colorCount,
+          turns: nextHistory.length,
+          won: false,
+        }
+      );
       setStats((prev) =>
         recordGameOutcome(prev, {
           won: false,
@@ -411,7 +461,7 @@ export function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
-      if (rulesOpen || settingsOpen) return;
+      if (anyModalOpen) return;
       if (status !== 'playing') return;
 
       const digit = Number(e.key);
@@ -438,7 +488,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [rulesOpen, settingsOpen, status, palette, handlePickColor, handleUndo, handleClear, handleCheckRow, canCheck]);
+  }, [anyModalOpen, status, palette, handlePickColor, handleUndo, handleClear, handleCheckRow, canCheck]);
 
   const nextLevel =
     activeLevel && activeLevel.index + 1 < LEVELS.length
@@ -470,11 +520,15 @@ export function App() {
               ? status === 'won'
                 ? t.outcome.dailyWonSubtitle(dailyPuzzleNumber)
                 : t.outcome.dailyLostSubtitle(dailyPuzzleNumber)
-              : status === 'won'
-                ? nextLevel
-                  ? t.outcome.unlockedNext(nextLevelName, nextLevel.colorCount)
-                  : t.outcome.wonFinal
-                : t.outcome.lostSubtitle}
+              : isChallenge
+                ? status === 'won'
+                  ? t.challenge.wonSubtitle
+                  : t.challenge.lostSubtitle
+                : status === 'won'
+                  ? nextLevel
+                    ? t.outcome.unlockedNext(nextLevelName, nextLevel.colorCount)
+                    : t.outcome.wonFinal
+                  : t.outcome.lostSubtitle}
           </p>
         </div>
         {status === 'won' && (
@@ -496,20 +550,31 @@ export function App() {
           </button>
         )}
 
+        {isChallenge && (
+          <button
+            type="button"
+            onClick={() => setChallengeOpen(true)}
+            className="brass-button inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation"
+          >
+            <Send className="w-4 h-4" />
+            <span>{t.challenge.challengeBack}</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() =>
-            startNewGame(isDaily ? levelToConfig(LEVELS[0]) : config)
+            startNewGame(isDaily || isChallenge ? levelToConfig(LEVELS[0]) : config)
           }
           className={`${
-            isDaily
+            isDaily || isChallenge
               ? 'bg-[#523624] text-[#F4EDE0] hover:bg-[#644430] transition-colors'
               : 'brass-button'
           } px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer touch-manipulation`}
         >
-          {isDaily ? t.outcome.playSolo : t.outcome.playAgain}
+          {isDaily || isChallenge ? t.outcome.playSolo : t.outcome.playAgain}
         </button>
-        {!isDaily && status === 'won' && nextLevel && (
+        {!isDaily && !isChallenge && status === 'won' && nextLevel && (
           <button
             type="button"
             onClick={() => startNewGame(levelToConfig(nextLevel))}
@@ -533,9 +598,11 @@ export function App() {
           <span className="text-xs sm:text-sm text-[#665445] truncate">
             {isDaily
               ? t.daily.badgeHeader(dailyPuzzleNumber)
-              : activeLevel
-                ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
-                : t.customBoardLabel}
+              : isChallenge
+                ? t.challenge.headerBadge
+                : activeLevel
+                  ? t.difficulty.levels[activeLevel.id] ?? activeLevel.name
+                  : t.customBoardLabel}
           </span>
         </div>
 
@@ -560,7 +627,7 @@ export function App() {
                   turnsPlayed: history.length,
                 });
               }
-              startNewGame(isDaily ? levelToConfig(LEVELS[0]) : config);
+              startNewGame(isDaily || isChallenge ? levelToConfig(LEVELS[0]) : config);
             }}
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-manipulation ${
               justReset
@@ -790,6 +857,37 @@ export function App() {
                 )}
               </button>
 
+              {/* Challenge a Friend button */}
+              <button
+                type="button"
+                onClick={() => setChallengeOpen(true)}
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                  isChallenge
+                    ? 'bg-[#523624] text-[#F4EDE0]'
+                    : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Send
+                    className={`w-4 h-4 shrink-0 ${
+                      isChallenge ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+                    }`}
+                  />
+                  <div className="truncate">
+                    <div className="text-sm font-semibold leading-tight">
+                      {t.challenge.buttonTitle}
+                    </div>
+                    <div
+                      className={`text-xs mt-0.5 ${
+                        isChallenge ? 'text-[#DFCBB5]' : 'text-[#665445]'
+                      }`}
+                    >
+                      {t.challenge.buttonSubtitle}
+                    </div>
+                  </div>
+                </div>
+              </button>
+
               {LEVELS.map((level) => {
                 const isUnlocked = level.index <= stats.unlockedLevelIndex;
                 const isCurrent = config.levelId === level.id;
@@ -955,6 +1053,13 @@ export function App() {
           })
         }
         onClose={() => setShareOpen(false)}
+      />
+      {/* Challenge a Friend modal popup */}
+      <ChallengeModal
+        open={challengeOpen}
+        t={t}
+        onTrackCreate={(colors) => trackEvent('challenge_created', { colors })}
+        onClose={() => setChallengeOpen(false)}
       />
     </div>
   );

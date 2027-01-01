@@ -131,6 +131,21 @@ export interface Translations {
     x: string;
     igHint: string;
   };
+  challenge: {
+    buttonTitle: string;
+    buttonSubtitle: string;
+    headerBadge: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    closeAria: string;
+    colorPool: string;
+    random: string;
+    copyLink: string;
+    copied: string;
+    wonSubtitle: string;
+    lostSubtitle: string;
+    challengeBack: string;
+  };
   difficulty: {
     title: string;
     customBoard: string;
@@ -266,6 +281,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       igSaved: 'Story saved',
       x: 'Post on X',
       igHint: 'Instagram creates a 9:16 Story card image without spoiling the colors.',
+    },
+    challenge: {
+      buttonTitle: 'Challenge a friend',
+      buttonSubtitle: 'Set a secret 5-peg code and send a link',
+      headerBadge: "Friend's challenge",
+      modalTitle: 'Challenge a friend',
+      modalSubtitle: 'Pick 5 secret pegs and copy a private link to send.',
+      closeAria: 'Close challenge builder',
+      colorPool: 'Colors available',
+      random: 'Random',
+      copyLink: 'Copy challenge link',
+      copied: 'Link copied!',
+      wonSubtitle: "You solved your friend's code. Send one back!",
+      lostSubtitle: "Your friend's code held up this time.",
+      challengeBack: 'Challenge back',
     },
     difficulty: {
       title: 'Difficulty',
@@ -422,6 +452,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       igSaved: 'Guardada',
       x: 'Publicar en X',
       igHint: 'Instagram genera una imagen 9:16 para tus Stories sin revelar los colores.',
+    },
+    challenge: {
+      buttonTitle: 'Retar a un amigo',
+      buttonSubtitle: 'Crea un código secreto de 5 fichas y envía el enlace',
+      headerBadge: 'Reto de un amigo',
+      modalTitle: 'Retar a un amigo',
+      modalSubtitle: 'Elige 5 fichas secretas y copia el enlace para enviarlo.',
+      closeAria: 'Cerrar creador de retos',
+      colorPool: 'Colores disponibles',
+      random: 'Aleatorio',
+      copyLink: 'Copiar enlace del reto',
+      copied: '¡Enlace copiado!',
+      wonSubtitle: '¡Resolviste el código de tu amigo! Envíale uno de vuelta.',
+      lostSubtitle: 'El código de tu amigo resistió esta vez.',
+      challengeBack: 'Devolver el reto',
     },
     difficulty: {
       title: 'Dificultad',
