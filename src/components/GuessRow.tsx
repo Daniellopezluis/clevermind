@@ -1,4 +1,4 @@
-import { useEffect, useRef, type DragEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import type { GuessFeedback, PegColorId } from '../engine/types';
 import type { Translations } from '../i18n/translations';
 import { FeedbackWell } from './FeedbackWell';
@@ -11,10 +11,10 @@ interface GuessRowProps {
   feedback?: GuessFeedback;
   isActive: boolean;
   selectedSlot: number;
+  hoveredSlot: number | null;
   showSymbols: boolean;
   t: Translations;
   onSlotClick: (slotIndex: number) => void;
-  onSlotDrop: (slotIndex: number, colorId: PegColorId) => void;
 }
 
 export function GuessRow({
@@ -24,10 +24,10 @@ export function GuessRow({
   feedback,
   isActive,
   selectedSlot,
+  hoveredSlot,
   showSymbols,
   t,
   onSlotClick,
-  onSlotDrop,
 }: GuessRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -36,21 +36,6 @@ export function GuessRow({
       rowRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [isActive]);
-
-  const handleDragOver = (e: DragEvent<HTMLButtonElement>) => {
-    if (!isActive) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  };
-
-  const handleDrop = (e: DragEvent<HTMLButtonElement>, slotIndex: number) => {
-    if (!isActive) return;
-    e.preventDefault();
-    const colorId = e.dataTransfer.getData('text/plain') as PegColorId;
-    if (colorId) {
-      onSlotDrop(slotIndex, colorId);
-    }
-  };
 
   return (
     <div
@@ -77,22 +62,26 @@ export function GuessRow({
         {Array.from({ length: positions }).map((_, slotIdx) => {
           const colorId = pegs[slotIdx] ?? null;
           const isNextTarget = isActive && slotIdx === selectedSlot;
+          const isDropHovered = isActive && hoveredSlot === slotIdx;
 
           return (
             <button
               key={slotIdx}
               type="button"
               disabled={!isActive}
+              data-drop-slot={isActive ? slotIdx : undefined}
               onClick={() => onSlotClick(slotIdx)}
-              onDragOver={handleDragOver}
-              onDrop={(e) => handleDrop(e, slotIdx)}
               aria-label={
                 colorId
                   ? t.row.slotFilledAria(rowNumber, slotIdx + 1, t.colors[colorId], isActive)
                   : t.row.slotEmptyAria(rowNumber, slotIdx + 1)
               }
-              className={`peg-socket relative w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-shadow touch-manipulation ${
-                isNextTarget ? 'peg-socket-next' : ''
+              className={`peg-socket relative w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all touch-manipulation ${
+                isDropHovered
+                  ? 'ring-2 ring-[#F0D39A] scale-105'
+                  : isNextTarget
+                    ? 'peg-socket-next'
+                    : ''
               } ${isActive ? 'cursor-pointer' : 'cursor-default'}`}
             >
               {colorId && (

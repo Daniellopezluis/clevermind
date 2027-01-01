@@ -10,9 +10,10 @@ import {
 } from 'lucide-react';
 import { tactileAudio } from './audio/tactileAudio';
 import { CodeShield } from './components/CodeShield';
-import { ColorTray } from './components/ColorTray';
+import { ColorTray, type ActiveDrag } from './components/ColorTray';
 import { CustomBoardPanel } from './components/CustomBoardPanel';
 import { GuessRow } from './components/GuessRow';
+import { Peg } from './components/Peg';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
 import { getPalette } from './engine/colors';
@@ -62,6 +63,8 @@ export function App() {
   const [customOpen, setCustomOpen] = useState<boolean>(false);
   const [resetPulse, setResetPulse] = useState<number>(0);
   const [justReset, setJustReset] = useState<boolean>(false);
+  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
+  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -159,6 +162,46 @@ export function App() {
       });
     },
     [status, palette, findNextEmptySlot]
+  );
+
+  const findDropSlotAtPoint = useCallback((x: number, y: number, isTouch: boolean): number | null => {
+    if (x < 0 || y < 0) return null;
+    // Match the lifted peg center on touch so your thumb doesn't hide the target socket
+    const targetY = isTouch ? y - 28 : y;
+    const elements = document.elementsFromPoint(x, targetY);
+    for (const el of elements) {
+      const slotAttr = (el as HTMLElement).closest?.('[data-drop-slot]')?.getAttribute('data-drop-slot');
+      if (slotAttr !== null && slotAttr !== undefined) {
+        const idx = Number(slotAttr);
+        if (!Number.isNaN(idx)) return idx;
+      }
+    }
+    return null;
+  }, []);
+
+  const handleDragStart = useCallback((drag: ActiveDrag) => {
+    setActiveDrag(drag);
+    setHoveredSlot(findDropSlotAtPoint(drag.x, drag.y, drag.isTouch));
+  }, [findDropSlotAtPoint]);
+
+  const handleDragMove = useCallback(
+    (x: number, y: number, isTouch: boolean) => {
+      setActiveDrag((prev) => (prev ? { ...prev, x, y, isTouch } : null));
+      setHoveredSlot(findDropSlotAtPoint(x, y, isTouch));
+    },
+    [findDropSlotAtPoint]
+  );
+
+  const handleDragEnd = useCallback(
+    (colorId: PegColorId, x: number, y: number, isTouch: boolean) => {
+      const slotIdx = findDropSlotAtPoint(x, y, isTouch);
+      setActiveDrag(null);
+      setHoveredSlot(null);
+      if (slotIdx !== null) {
+        handleSlotDrop(slotIdx, colorId);
+      }
+    },
+    [findDropSlotAtPoint, handleSlotDrop]
   );
 
   const handleSlotClick = useCallback(
@@ -447,10 +490,10 @@ export function App() {
                     feedback={entry?.feedback}
                     isActive={isActive}
                     selectedSlot={selectedSlot}
+                    hoveredSlot={isActive ? hoveredSlot : null}
                     showSymbols={showSymbols}
                     t={t}
                     onSlotClick={handleSlotClick}
-                    onSlotDrop={handleSlotDrop}
                   />
                 </div>
               );
@@ -488,6 +531,9 @@ export function App() {
               disabled={status !== 'playing'}
               t={t}
               onPickColor={handlePickColor}
+              onDragStart={handleDragStart}
+              onDragMove={handleDragMove}
+              onDragEnd={handleDragEnd}
               onUndo={handleUndo}
               onClear={handleClear}
               onCheck={handleCheckRow}
@@ -624,9 +670,30 @@ export function App() {
             disabled={false}
             t={t}
             onPickColor={handlePickColor}
+            onDragStart={handleDragStart}
+            onDragMove={handleDragMove}
+            onDragEnd={handleDragEnd}
             onUndo={handleUndo}
             onClear={handleClear}
             onCheck={handleCheckRow}
+          />
+        </div>
+      )}
+
+      {/* Floating ceramic peg only (no surrounding tile) during mouse or touch drag */}
+      {activeDrag && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: activeDrag.x,
+            top: activeDrag.isTouch ? activeDrag.y - 28 : activeDrag.y,
+          }}
+          className="fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-1/2 scale-115 drop-shadow-[0_12px_18px_rgba(24,14,7,0.45)]"
+        >
+          <Peg
+            colorId={activeDrag.colorId}
+            size="md"
+            showSymbol={showSymbols}
           />
         </div>
       )}

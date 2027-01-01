@@ -1,8 +1,15 @@
-import type { DragEvent } from 'react';
+import { useRef, type PointerEvent } from 'react';
 import { Check, RotateCcw, Undo2 } from 'lucide-react';
 import type { PegColorDef, PegColorId } from '../engine/types';
 import type { Translations } from '../i18n/translations';
 import { Peg } from './Peg';
+
+export interface ActiveDrag {
+  colorId: PegColorId;
+  x: number;
+  y: number;
+  isTouch: boolean;
+}
 
 interface ColorTrayProps {
   palette: PegColorDef[];
@@ -12,10 +19,15 @@ interface ColorTrayProps {
   disabled: boolean;
   t: Translations;
   onPickColor: (colorId: PegColorId) => void;
+  onDragStart: (drag: ActiveDrag) => void;
+  onDragMove: (x: number, y: number, isTouch: boolean) => void;
+  onDragEnd: (colorId: PegColorId, x: number, y: number, isTouch: boolean) => void;
   onUndo: () => void;
   onClear: () => void;
   onCheck: () => void;
 }
+
+const DRAG_THRESHOLD_PX = 6;
 
 export function ColorTray({
   palette,
@@ -25,13 +37,72 @@ export function ColorTray({
   disabled,
   t,
   onPickColor,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
   onUndo,
   onClear,
   onCheck,
 }: ColorTrayProps) {
-  const handleDragStart = (e: DragEvent<HTMLButtonElement>, colorId: PegColorId) => {
-    e.dataTransfer.setData('text/plain', colorId);
-    e.dataTransfer.effectAllowed = 'copy';
+  const suppressClickRef = useRef(false);
+
+  const handlePointerDown = (
+    e: PointerEvent<HTMLButtonElement>,
+    colorId: PegColorId
+  ) => {
+    if (disabled) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const isTouch = e.pointerType === 'touch';
+    let dragging = false;
+
+    const onMove = (ev: globalThis.PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!dragging && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+        dragging = true;
+        suppressClickRef.current = true;
+        onDragStart({
+          colorId,
+          x: ev.clientX,
+          y: ev.clientY,
+          isTouch,
+        });
+      }
+      if (dragging) {
+        onDragMove(ev.clientX, ev.clientY, isTouch);
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+
+    const onUp = (ev: globalThis.PointerEvent) => {
+      cleanup();
+      if (dragging) {
+        onDragEnd(colorId, ev.clientX, ev.clientY, isTouch);
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+    };
+
+    const onCancel = () => {
+      cleanup();
+      if (dragging) {
+        onDragEnd(colorId, -1, -1, isTouch);
+        suppressClickRef.current = false;
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
   };
 
   return (
@@ -57,11 +128,13 @@ export function ColorTray({
               key={color.id}
               type="button"
               disabled={disabled}
-              draggable={!disabled}
-              onDragStart={(e) => handleDragStart(e, color.id)}
-              onClick={() => onPickColor(color.id)}
+              onPointerDown={(e) => handlePointerDown(e, color.id)}
+              onClick={() => {
+                if (suppressClickRef.current) return;
+                onPickColor(color.id);
+              }}
               aria-label={t.tray.placePegAria(localizedName, color.keyHint)}
-              className="group relative flex flex-col items-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-1.5 rounded-xl bg-[#E9DFCE]/80 hover:bg-[#E1D4BE] active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-pointer touch-manipulation"
+              className="group relative flex flex-col items-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-1.5 rounded-xl bg-[#E9DFCE]/80 hover:bg-[#E1D4BE] active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-grab active:cursor-grabbing select-none touch-none"
             >
               <Peg
                 colorId={color.id}
