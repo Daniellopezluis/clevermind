@@ -45,6 +45,7 @@ import {
 import { evaluateGuess, generateSecretCode } from './engine/evaluator';
 import { LEVELS, levelToConfig } from './engine/levels';
 import { loadStats, recordGameOutcome } from './engine/storage';
+import { useVersionCheck } from './hooks/useVersionCheck';
 import {
   loadInitialLocale,
   saveLocale,
@@ -109,6 +110,8 @@ export function App() {
   const [challengeOpen, setChallengeOpen] = useState<boolean>(false);
   const [difficultyOpen, setDifficultyOpen] = useState<boolean>(false);
   const [modesOpen, setModesOpen] = useState<boolean>(false);
+  const [updateDismissed, setUpdateDismissed] = useState<boolean>(false);
+  const updateAvailable = useVersionCheck();
 
   const [stats, setStats] = useState<StatsData>(() => loadStats());
   const [config, setConfig] = useState<GameConfig>(() =>
@@ -937,6 +940,41 @@ export function App() {
           </button>
         </div>
       </header>
+
+      {/* Quiet update-available banner when a newer build deploys */}
+      <AnimatePresence>
+        {updateAvailable && !updateDismissed && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="w-full max-w-5xl mx-auto px-3 sm:px-6 pb-2"
+          >
+            <div className="tray-panel rounded-xl px-3.5 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
+              <span className="font-medium text-[#2A1F17]">
+                {t.header.updateAvailable}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="brass-button px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer touch-manipulation"
+                >
+                  {t.header.refreshNow}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpdateDismissed(true)}
+                  aria-label="Dismiss"
+                  className="px-1.5 py-1 text-[#665445] hover:text-[#2A1F17] cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main tabletop spread */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pb-6 lg:pb-8 pt-1.5 sm:pt-2 grid grid-cols-1 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] gap-5 lg:gap-8 items-start justify-center">

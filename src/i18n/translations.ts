@@ -55,6 +55,8 @@ export interface Translations {
     settings: string;
     modesTitle: string;
     modesCloseAria: string;
+    updateAvailable: string;
+    refreshNow: string;
     switchLangTitle: string;
   };
   settings: {
@@ -204,6 +206,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       settings: 'Settings',
       modesTitle: 'Game modes',
       modesCloseAria: 'Close game modes',
+      updateAvailable: 'New version available',
+      refreshNow: 'Refresh',
       switchLangTitle: 'Switch to Spanish',
     },
     settings: {
@@ -381,6 +385,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       settings: 'Ajustes',
       modesTitle: 'Modos de juego',
       modesCloseAria: 'Cerrar modos de juego',
+      updateAvailable: 'Nueva versión disponible',
+      refreshNow: 'Actualizar',
       switchLangTitle: 'Cambiar a inglés',
     },
     settings: {
