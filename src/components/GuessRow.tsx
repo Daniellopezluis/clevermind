@@ -188,7 +188,7 @@ export function GuessRow({
                   ? t.row.slotFilledAria(rowNumber, slotIdx + 1, t.colors[colorId], isActive)
                   : t.row.slotEmptyAria(rowNumber, slotIdx + 1)
               }
-              className={`peg-socket relative w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all select-none ${
+              className={`peg-socket relative w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-transform select-none ${
                 isActive && colorId ? 'touch-none cursor-grab active:cursor-grabbing' : 'touch-manipulation'
               } ${
                 isDropHovered

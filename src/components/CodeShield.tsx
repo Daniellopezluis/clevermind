@@ -180,7 +180,7 @@ export function CodeShield({
           }}
           transition={{ type: 'spring', stiffness: 220, damping: 25 }}
           aria-hidden={isShieldOpen}
-          className="code-shield-lid absolute -inset-1 rounded-lg flex items-center justify-between px-4 pointer-events-none"
+          className="code-shield-lid absolute -inset-1 rounded-lg flex items-center justify-between px-4 pointer-events-none will-change-transform"
         >
           <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#C49A57]/45 to-transparent" />
           <span

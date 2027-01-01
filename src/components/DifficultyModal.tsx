@@ -43,7 +43,7 @@ export function DifficultyModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E140D]/55 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E140D]/62"
           role="dialog"
           aria-modal="true"
           aria-labelledby="difficulty-modal-title"

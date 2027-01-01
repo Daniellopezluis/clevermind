@@ -79,10 +79,14 @@ export function Peg({
         interactive ? 'transition-transform duration-150 group-hover:-translate-y-0.5' : ''
       }`}
     >
-      {/* Subtle ceramic top glaze specular dot */}
+      {/* Subtle ceramic top glaze specular dot (radial-gradient avoids GPU blur filter pass) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-[14%] left-[20%] w-[26%] h-[18%] rounded-full bg-white/35 blur-[0.5px] -rotate-25"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0) 72%)',
+        }}
+        className="pointer-events-none absolute top-[11%] left-[16%] w-[34%] h-[24%] rounded-full -rotate-25"
       />
       {showSymbol && <CarvedSymbol symbol={def.symbol} color={def.symbolColor} />}
     </motion.span>

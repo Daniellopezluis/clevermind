@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
@@ -144,6 +144,8 @@ export function App() {
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
   const [trackedInputThisGame, setTrackedInputThisGame] = useState<boolean>(false);
+  const floatingPegRef = useRef<HTMLDivElement>(null);
+  const dropSlotCentersRef = useRef<Array<{ idx: number; cx: number; cy: number }>>([]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -287,14 +289,29 @@ export function App() {
     [anyModalOpen, status, palette, findNextEmptySlot, trackFirstInput]
   );
 
+  const snapshotDropSlots = useCallback(() => {
+    const slots = document.querySelectorAll<HTMLElement>('[data-drop-slot]');
+    const centers: Array<{ idx: number; cx: number; cy: number }> = [];
+    slots.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const idx = Number(el.getAttribute('data-drop-slot'));
+      if (!Number.isNaN(idx)) {
+        centers.push({
+          idx,
+          cx: rect.left + rect.width / 2,
+          cy: rect.top + rect.height / 2,
+        });
+      }
+    });
+    dropSlotCentersRef.current = centers;
+  }, []);
+
   const findDropSlotAtPoint = useCallback((x: number, y: number, isTouch: boolean): number | null => {
     if (x < 0 || y < 0) return null;
-    const slots = document.querySelectorAll<HTMLElement>('[data-drop-slot]');
-    if (slots.length === 0) return null;
+    const centers = dropSlotCentersRef.current;
+    if (centers.length === 0) return null;
 
-    // On touch, test against the lifted peg center first (y - 28), with a
-    // generous magnetic radius; also fall back to the fingertip (y) so it
-    // feels natural regardless of whether the user aims the peg or their finger.
     const maxRadius = isTouch ? 44 : 32;
     const probePoints = isTouch
       ? [
@@ -307,20 +324,14 @@ export function App() {
       let bestSlot: number | null = null;
       let bestDist = maxRadius;
 
-      slots.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dist = Math.hypot(px - cx, py - cy);
+      for (let i = 0; i < centers.length; i++) {
+        const c = centers[i];
+        const dist = Math.hypot(px - c.cx, py - c.cy);
         if (dist <= bestDist) {
-          const idx = Number(el.getAttribute('data-drop-slot'));
-          if (!Number.isNaN(idx)) {
-            bestDist = dist;
-            bestSlot = idx;
-          }
+          bestDist = dist;
+          bestSlot = c.idx;
         }
-      });
+      }
 
       if (bestSlot !== null) return bestSlot;
     }
@@ -328,15 +339,25 @@ export function App() {
     return null;
   }, []);
 
-  const handleDragStart = useCallback((drag: ActiveDrag) => {
-    setActiveDrag(drag);
-    setHoveredSlot(findDropSlotAtPoint(drag.x, drag.y, drag.isTouch));
-  }, [findDropSlotAtPoint]);
+  const handleDragStart = useCallback(
+    (drag: ActiveDrag) => {
+      snapshotDropSlots();
+      setActiveDrag(drag);
+      setHoveredSlot(findDropSlotAtPoint(drag.x, drag.y, drag.isTouch));
+    },
+    [snapshotDropSlots, findDropSlotAtPoint]
+  );
 
   const handleDragMove = useCallback(
     (x: number, y: number, isTouch: boolean) => {
-      setActiveDrag((prev) => (prev ? { ...prev, x, y, isTouch } : null));
-      setHoveredSlot(findDropSlotAtPoint(x, y, isTouch));
+      // Update GPU transform directly on the DOM node — zero React re-renders per frame!
+      const el = floatingPegRef.current;
+      if (el) {
+        const ty = isTouch ? y - 28 : y;
+        el.style.transform = `translate3d(${x}px, ${ty}px, 0) translate(-50%, -50%) scale(1.14)`;
+      }
+      const nextSlot = findDropSlotAtPoint(x, y, isTouch);
+      setHoveredSlot((prev) => (prev === nextSlot ? prev : nextSlot));
     },
     [findDropSlotAtPoint]
   );
@@ -350,6 +371,7 @@ export function App() {
       sourceSlot?: number
     ) => {
       const targetSlot = findDropSlotAtPoint(x, y, isTouch);
+      dropSlotCentersRef.current = [];
       setActiveDrag(null);
       setHoveredSlot(null);
 
@@ -1111,15 +1133,17 @@ export function App() {
         </div>
       )}
 
-      {/* Floating ceramic peg only (no surrounding tile) during mouse or touch drag */}
+      {/* Floating ceramic peg only (GPU-composited translate3d, zero per-frame React renders) */}
       {activeDrag && (
         <div
+          ref={floatingPegRef}
           aria-hidden="true"
           style={{
-            left: activeDrag.x,
-            top: activeDrag.isTouch ? activeDrag.y - 28 : activeDrag.y,
+            transform: `translate3d(${activeDrag.x}px, ${
+              activeDrag.isTouch ? activeDrag.y - 28 : activeDrag.y
+            }px, 0) translate(-50%, -50%) scale(1.14)`,
           }}
-          className="fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-1/2 scale-115 drop-shadow-[0_12px_18px_rgba(24,14,7,0.45)]"
+          className="fixed top-0 left-0 z-50 pointer-events-none will-change-transform rounded-full shadow-[0_14px_24px_rgba(24,14,7,0.46)]"
         >
           <Peg
             colorId={activeDrag.colorId}
