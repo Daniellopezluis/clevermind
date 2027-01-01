@@ -120,5 +120,14 @@ export function buildShareText(params: {
     return `${exactPins}${misplacedPins}${emptyPins}`;
   });
 
-  return `${label} ${score}\n\n${rows.join('\n')}\n\n${SHARE_URL}`;
+  const challenge =
+    locale === 'es'
+      ? won
+        ? `Lo resolví en ${history.length} ${history.length === 1 ? 'turno' : 'turnos'}. ¿Me superas?`
+        : 'Este me venció. ¿Puedes resolverlo?'
+      : won
+        ? `Solved in ${history.length} ${history.length === 1 ? 'turn' : 'turns'}. Can you beat me?`
+        : 'This one got me. Can you solve it?';
+
+  return `${label} ${score}\n${challenge}\n\n${rows.join('\n')}\n\n${SHARE_URL}`;
 }

@@ -152,17 +152,32 @@ export async function renderStoryCardBlob(params: {
   const footerStatus =
     locale === 'es'
       ? won
-        ? 'Código descifrado'
+        ? 'Código resuelto'
         : 'Sin turnos restantes'
       : won
-        ? 'Code cracked'
+        ? 'Code solved'
         : 'Out of turns';
   ctx.fillText(footerStatus, W / 2, boardY + boardH - 26);
 
-  // Clean URL / callout above Instagram Link Sticker safe zone
+  // Playful challenge line below the board (above IG Link Sticker safe zone)
+  const challengeLine =
+    locale === 'es'
+      ? won
+        ? `Lo resolví en ${history.length} ${history.length === 1 ? 'turno' : 'turnos'}. ¿Me superas?`
+        : 'Este me venció. ¿Puedes resolverlo?'
+      : won
+        ? `Solved in ${history.length} ${history.length === 1 ? 'turn' : 'turns'}. Can you beat me?`
+        : 'This one got me. Can you solve it?';
+
+  const challengeY = Math.min(boardY + boardH + 86, 1540);
+  ctx.fillStyle = '#2A1F17';
+  ctx.font = '600 40px Fraunces, Georgia, serif';
+  ctx.fillText(challengeLine, W / 2, challengeY);
+
+  // Quiet URL underneath
   ctx.fillStyle = '#665445';
-  ctx.font = '500 28px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('daniellopezluis.github.io/clevermind', W / 2, Math.min(boardY + boardH + 92, 1620));
+  ctx.font = '500 26px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('daniellopezluis.github.io/clevermind', W / 2, challengeY + 54);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');

@@ -40,6 +40,7 @@ describe('daily puzzle engine', () => {
       ],
     });
     expect(text).toContain('Clevermind Diario #4 2/12');
+    expect(text).toContain('Lo resolví en 2 turnos. ¿Me superas?');
     expect(text).toContain('🟡🟡⚪⚫⚫');
     expect(text).toContain('🟡🟡🟡🟡🟡');
     expect(text).toContain('https://daniellopezluis.github.io/clevermind/');
