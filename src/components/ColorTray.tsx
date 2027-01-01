@@ -53,12 +53,24 @@ export function ColorTray({
     if (disabled) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
+    const pointerId = e.pointerId;
     const startX = e.clientX;
     const startY = e.clientY;
+    let lastX = startX;
+    let lastY = startY;
     const isTouch = e.pointerType === 'touch';
     let dragging = false;
 
+    const preventTouchScroll = (ev: TouchEvent) => {
+      if (dragging && ev.cancelable) {
+        ev.preventDefault();
+      }
+    };
+
     const onMove = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (!dragging && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
@@ -80,29 +92,41 @@ export function ColorTray({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      if (isTouch) {
+        window.removeEventListener('touchmove', preventTouchScroll);
+      }
+    };
+
+    const finishDrag = (endX: number, endY: number) => {
+      cleanup();
+      if (dragging) {
+        onDragEnd(colorId, endX, endY, isTouch);
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 50);
+      }
     };
 
     const onUp = (ev: globalThis.PointerEvent) => {
-      cleanup();
-      if (dragging) {
-        onDragEnd(colorId, ev.clientX, ev.clientY, isTouch);
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      }
+      if (ev.pointerId !== pointerId) return;
+      const endX = ev.clientX || lastX;
+      const endY = ev.clientY || lastY;
+      finishDrag(endX, endY);
     };
 
-    const onCancel = () => {
-      cleanup();
-      if (dragging) {
-        onDragEnd(colorId, -1, -1, isTouch);
-        suppressClickRef.current = false;
-      }
+    const onCancel = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      // On iOS Safari, if WebKit still cancels a touch drag mid-flight,
+      // commit using the last known pointer position rather than dropping it.
+      finishDrag(lastX, lastY);
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    if (isTouch) {
+      window.addEventListener('touchmove', preventTouchScroll, { passive: false });
+    }
   };
 
   return (
@@ -134,6 +158,7 @@ export function ColorTray({
                 onPickColor(color.id);
               }}
               aria-label={t.tray.placePegAria(localizedName, color.keyHint)}
+              style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
               className="group relative flex flex-col items-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-1.5 rounded-xl bg-[#E9DFCE]/80 hover:bg-[#E1D4BE] active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-grab active:cursor-grabbing select-none touch-none"
             >
               <Peg

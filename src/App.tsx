@@ -179,21 +179,47 @@ export function App() {
         return next;
       });
     },
-    [status, palette, findNextEmptySlot]
+    [rulesOpen, settingsOpen, status, palette, findNextEmptySlot]
   );
 
   const findDropSlotAtPoint = useCallback((x: number, y: number, isTouch: boolean): number | null => {
     if (x < 0 || y < 0) return null;
-    // Match the lifted peg center on touch so your thumb doesn't hide the target socket
-    const targetY = isTouch ? y - 28 : y;
-    const elements = document.elementsFromPoint(x, targetY);
-    for (const el of elements) {
-      const slotAttr = (el as HTMLElement).closest?.('[data-drop-slot]')?.getAttribute('data-drop-slot');
-      if (slotAttr !== null && slotAttr !== undefined) {
-        const idx = Number(slotAttr);
-        if (!Number.isNaN(idx)) return idx;
-      }
+    const slots = document.querySelectorAll<HTMLElement>('[data-drop-slot]');
+    if (slots.length === 0) return null;
+
+    // On touch, test against the lifted peg center first (y - 28), with a
+    // generous magnetic radius; also fall back to the fingertip (y) so it
+    // feels natural regardless of whether the user aims the peg or their finger.
+    const maxRadius = isTouch ? 44 : 32;
+    const probePoints = isTouch
+      ? [
+          { px: x, py: y - 28 },
+          { px: x, py: y },
+        ]
+      : [{ px: x, py: y }];
+
+    for (const { px, py } of probePoints) {
+      let bestSlot: number | null = null;
+      let bestDist = maxRadius;
+
+      slots.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(px - cx, py - cy);
+        if (dist <= bestDist) {
+          const idx = Number(el.getAttribute('data-drop-slot'));
+          if (!Number.isNaN(idx)) {
+            bestDist = dist;
+            bestSlot = idx;
+          }
+        }
+      });
+
+      if (bestSlot !== null) return bestSlot;
     }
+
     return null;
   }, []);
 
