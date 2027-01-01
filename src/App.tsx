@@ -84,6 +84,7 @@ export function App() {
   const [justReset, setJustReset] = useState<boolean>(false);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
+  const [trackedInputThisGame, setTrackedInputThisGame] = useState<boolean>(false);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -93,7 +94,6 @@ export function App() {
   const handleSelectLocale = (next: Locale) => {
     setLocale(next);
     saveLocale(next);
-    trackEvent('language_changed', { locale: next });
   };
 
   const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
@@ -112,6 +112,7 @@ export function App() {
       setCurrentGuess(createEmptyRow(nextConfig.positions));
       setSelectedSlot(0);
       setStatus('playing');
+      setTrackedInputThisGame(false);
       setResetPulse((n) => n + 1);
       setJustReset(true);
     },
@@ -145,10 +146,20 @@ export function App() {
     []
   );
 
+  const trackFirstInput = useCallback(
+    (method: 'tap' | 'drag' | 'keyboard') => {
+      if (trackedInputThisGame) return;
+      setTrackedInputThisGame(true);
+      trackEvent('input_method', { method });
+    },
+    [trackedInputThisGame]
+  );
+
   const handlePickColor = useCallback(
-    (colorId: PegColorId) => {
+    (colorId: PegColorId, method: 'tap' | 'keyboard' = 'tap') => {
       if (rulesOpen || settingsOpen) return;
       if (status !== 'playing') return;
+      trackFirstInput(method);
 
       setCurrentGuess((prev) => {
         const next = [...prev];
@@ -164,7 +175,7 @@ export function App() {
         return next;
       });
     },
-    [status, selectedSlot, findNextEmptySlot, palette]
+    [rulesOpen, settingsOpen, status, selectedSlot, findNextEmptySlot, palette, trackFirstInput]
   );
 
   const handleSlotDrop = useCallback(
@@ -172,6 +183,7 @@ export function App() {
       if (rulesOpen || settingsOpen) return;
       if (status !== 'playing') return;
       if (!palette.some((p) => p.id === colorId)) return;
+      trackFirstInput('drag');
 
       setCurrentGuess((prev) => {
         const next = [...prev];
@@ -181,7 +193,7 @@ export function App() {
         return next;
       });
     },
-    [rulesOpen, settingsOpen, status, palette, findNextEmptySlot]
+    [rulesOpen, settingsOpen, status, palette, findNextEmptySlot, trackFirstInput]
   );
 
   const findDropSlotAtPoint = useCallback((x: number, y: number, isTouch: boolean): number | null => {
@@ -355,7 +367,7 @@ export function App() {
       const digit = Number(e.key);
       if (digit >= 1 && digit <= palette.length) {
         e.preventDefault();
-        handlePickColor(palette[digit - 1].id);
+        handlePickColor(palette[digit - 1].id, 'keyboard');
         return;
       }
       if (e.key === 'Backspace') {
@@ -469,10 +481,12 @@ export function App() {
           <button
             type="button"
             onClick={() => {
-              trackEvent('new_board', {
-                level: config.levelId ?? 'custom',
-                turnsPlayed: history.length,
-              });
+              if (status === 'playing' && history.length > 0) {
+                trackEvent('game_abandoned', {
+                  level: config.levelId ?? 'custom',
+                  turnsPlayed: history.length,
+                });
+              }
               startNewGame(config);
             }}
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-manipulation ${
@@ -792,13 +806,7 @@ export function App() {
         t={t}
         onSelectLocale={handleSelectLocale}
         onToggleSound={toggleSound}
-        onToggleSymbols={() =>
-          setShowSymbols((s) => {
-            const next = !s;
-            trackEvent('symbols_toggled', { enabled: next });
-            return next;
-          })
-        }
+        onToggleSymbols={() => setShowSymbols((s) => !s)}
         onClose={() => setSettingsOpen(false)}
       />
     </div>
