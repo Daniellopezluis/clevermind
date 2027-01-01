@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   CalendarDays,
-  Lock,
+  ChevronRight,
+  Layers,
   RefreshCw,
   Send,
   Settings,
@@ -16,7 +17,8 @@ import { tactileAudio } from './audio/tactileAudio';
 import { ChallengeModal } from './components/ChallengeModal';
 import { CodeShield } from './components/CodeShield';
 import { ColorTray, type ActiveDrag } from './components/ColorTray';
-import { CustomBoardPanel } from './components/CustomBoardPanel';
+import { CustomBoardModal } from './components/CustomBoardModal';
+import { DifficultyModal } from './components/DifficultyModal';
 import { GuessRow } from './components/GuessRow';
 import { Peg } from './components/Peg';
 import { RulesModal } from './components/RulesModal';
@@ -102,6 +104,7 @@ export function App() {
   );
   const [shareOpen, setShareOpen] = useState<boolean>(false);
   const [challengeOpen, setChallengeOpen] = useState<boolean>(false);
+  const [difficultyOpen, setDifficultyOpen] = useState<boolean>(false);
 
   const [stats, setStats] = useState<StatsData>(() => loadStats());
   const [config, setConfig] = useState<GameConfig>(() =>
@@ -147,7 +150,9 @@ export function App() {
 
   const isDaily = config.levelId === 'daily';
   const isChallenge = config.levelId === 'challenge';
-  const anyModalOpen = rulesOpen || settingsOpen || shareOpen || challengeOpen;
+  const isCustom = !isDaily && !isChallenge && !config.levelId;
+  const anyModalOpen =
+    rulesOpen || settingsOpen || shareOpen || challengeOpen || difficultyOpen || customOpen;
   const palette = useMemo(() => getPalette(config.colorCount), [config.colorCount]);
   const activeLevel = useMemo(
     () => LEVELS.find((l) => l.id === config.levelId) ?? null,
@@ -756,202 +761,188 @@ export function App() {
             />
           </div>
 
-          {/* Collapsible Custom Board panel */}
-          <AnimatePresence>
-            {customOpen && (
-              <motion.div
-                key="custom"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 6 }}
-                transition={{ duration: 0.2 }}
-              >
-                <CustomBoardPanel
-                  currentConfig={config}
-                  t={t}
-                  onApply={(nextCfg) => {
-                    trackEvent('custom_board_started', {
-                      positions: nextCfg.positions,
-                      colors: nextCfg.colorCount,
-                      turns: nextCfg.maxAttempts,
-                    });
-                    startNewGame(nextCfg);
-                  }}
-                  onClose={() => setCustomOpen(false)}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Progressive Difficulty Ladder */}
+          {/* Clean 4-banner Game Modes panel */}
           <section
-            aria-label={t.difficulty.title}
-            className="tray-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3"
+            aria-label="Game modes"
+            className="tray-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-2"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-semibold text-[#2A1F17]">
-                {t.difficulty.title}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCustomOpen((o) => !o)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#665445] hover:text-[#2A1F17] transition-colors cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{t.difficulty.customBoard}</span>
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              {/* Daily Puzzle card */}
-              <button
-                type="button"
-                onClick={() => {
-                  trackEvent('level_selected', {
-                    level: 'daily',
-                    colors: DAILY_CONFIG.colorCount,
-                  });
-                  startDailyGame();
-                }}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
-                  isDaily
-                    ? 'bg-[#523624] text-[#F4EDE0] ring-1 ring-[#C49A57]/60'
-                    : 'bg-[#E5D4B5]/70 hover:bg-[#DEC8A0]/80 text-[#2A1F17] ring-1 ring-[#C49A57]/35'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <CalendarDays
-                    className={`w-4 h-4 shrink-0 ${
-                      isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                    }`}
-                  />
-                  <div className="truncate">
-                    <div className="text-sm font-semibold leading-tight">
-                      {t.daily.title(dailyPuzzleNumber)}
-                    </div>
-                    <div
-                      className={`text-xs mt-0.5 ${
-                        isDaily ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                      }`}
-                    >
-                      {t.daily.subtitle}
-                    </div>
+            {/* 1. Daily Puzzle */}
+            <button
+              type="button"
+              onClick={() => {
+                trackEvent('level_selected', {
+                  level: 'daily',
+                  colors: DAILY_CONFIG.colorCount,
+                });
+                startDailyGame();
+              }}
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+                isDaily
+                  ? 'bg-[#523624] text-[#F4EDE0] ring-1 ring-[#C49A57]/60'
+                  : 'bg-[#E5D4B5]/70 hover:bg-[#DEC8A0]/80 text-[#2A1F17] ring-1 ring-[#C49A57]/35'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <CalendarDays
+                  className={`w-4 h-4 shrink-0 ${
+                    isDaily ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+                  }`}
+                />
+                <div className="truncate">
+                  <div className="text-sm font-semibold leading-tight">
+                    {t.daily.title(dailyPuzzleNumber)}
                   </div>
-                </div>
-
-                {dailyProgress && dailyProgress.status !== 'playing' && (
-                  <span
-                    className={`font-mono text-xs tabular-nums shrink-0 px-2 py-0.5 rounded-md ${
-                      isDaily
-                        ? 'bg-[#C49A57]/25 text-[#F0D39A]'
-                        : 'bg-[#523624]/12 text-[#523624]'
+                  <div
+                    className={`text-xs mt-0.5 ${
+                      isDaily ? 'text-[#DFCBB5]' : 'text-[#665445]'
                     }`}
                   >
-                    {dailyProgress.status === 'won'
-                      ? t.daily.solvedBadge(
-                          dailyProgress.history.length,
-                          DAILY_CONFIG.maxAttempts
+                    {t.daily.subtitle}
+                  </div>
+                </div>
+              </div>
+
+              {dailyProgress && dailyProgress.status !== 'playing' && (
+                <span
+                  className={`text-xs font-medium shrink-0 px-2 py-0.5 rounded-md ${
+                    isDaily
+                      ? 'bg-[#C49A57]/25 text-[#F0D39A]'
+                      : 'bg-[#523624]/12 text-[#523624]'
+                  }`}
+                >
+                  {dailyProgress.status === 'won'
+                    ? t.daily.solvedBadge(dailyProgress.history.length)
+                    : t.daily.triedBadge}
+                </span>
+              )}
+            </button>
+
+            {/* 2. Challenge a Friend */}
+            <button
+              type="button"
+              onClick={() => setChallengeOpen(true)}
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+                isChallenge
+                  ? 'bg-[#523624] text-[#F4EDE0]'
+                  : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Send
+                  className={`w-4 h-4 shrink-0 ${
+                    isChallenge ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+                  }`}
+                />
+                <div className="truncate">
+                  <div className="text-sm font-semibold leading-tight">
+                    {t.challenge.buttonTitle}
+                  </div>
+                  <div
+                    className={`text-xs mt-0.5 ${
+                      isChallenge ? 'text-[#DFCBB5]' : 'text-[#665445]'
+                    }`}
+                  >
+                    {t.challenge.buttonSubtitle}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className={`w-4 h-4 shrink-0 ${
+                  isChallenge ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+                }`}
+              />
+            </button>
+
+            {/* 3. Difficulty selector (opens popup) */}
+            <button
+              type="button"
+              onClick={() => setDifficultyOpen(true)}
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+                activeLevel
+                  ? 'bg-[#523624] text-[#F4EDE0]'
+                  : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Layers
+                  className={`w-4 h-4 shrink-0 ${
+                    activeLevel ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+                  }`}
+                />
+                <div className="truncate">
+                  <div className="text-sm font-semibold leading-tight">
+                    {t.difficulty.title}
+                    {activeLevel
+                      ? `: ${t.difficulty.levels[activeLevel.id] ?? activeLevel.name}`
+                      : ''}
+                  </div>
+                  <div
+                    className={`text-xs mt-0.5 ${
+                      activeLevel ? 'text-[#DFCBB5]' : 'text-[#665445]'
+                    }`}
+                  >
+                    {activeLevel
+                      ? t.difficulty.levelSubtitle(
+                          activeLevel.positions,
+                          activeLevel.colorCount,
+                          activeLevel.maxAttempts
                         )
-                      : t.daily.triedBadge}
-                  </span>
-                )}
-              </button>
-
-              {/* Challenge a Friend button */}
-              <button
-                type="button"
-                onClick={() => setChallengeOpen(true)}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
-                  isChallenge
-                    ? 'bg-[#523624] text-[#F4EDE0]'
-                    : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Send
-                    className={`w-4 h-4 shrink-0 ${
-                      isChallenge ? 'text-[#E2C38B]' : 'text-[#8C6830]'
-                    }`}
-                  />
-                  <div className="truncate">
-                    <div className="text-sm font-semibold leading-tight">
-                      {t.challenge.buttonTitle}
-                    </div>
-                    <div
-                      className={`text-xs mt-0.5 ${
-                        isChallenge ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                      }`}
-                    >
-                      {t.challenge.buttonSubtitle}
-                    </div>
+                      : t.difficulty.modalSubtitle}
                   </div>
                 </div>
-              </button>
+              </div>
+              <ChevronRight
+                className={`w-4 h-4 shrink-0 ${
+                  activeLevel ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+                }`}
+              />
+            </button>
 
-              {LEVELS.map((level) => {
-                const isUnlocked = level.index <= stats.unlockedLevelIndex;
-                const isCurrent = config.levelId === level.id;
-                const best = stats.bestAttemptsByLevel[level.id];
-                const levelName = t.difficulty.levels[level.id] ?? level.name;
-
-                return (
-                  <button
-                    key={level.id}
-                    type="button"
-                    disabled={!isUnlocked}
-                    title={isUnlocked ? undefined : t.difficulty.lockedTooltip}
-                    onClick={() => {
-                      trackEvent('level_selected', {
-                        level: level.id,
-                        colors: level.colorCount,
-                      });
-                      startNewGame(levelToConfig(level));
-                    }}
-                    className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors ${
-                      isCurrent
-                        ? 'bg-[#523624] text-[#F4EDE0]'
-                        : isUnlocked
-                          ? 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17] cursor-pointer'
-                          : 'bg-[#E9DFCE]/40 text-[#8A7A6B] cursor-not-allowed'
+            {/* 4. Custom Board (opens popup) */}
+            <button
+              type="button"
+              onClick={() => setCustomOpen(true)}
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+                isCustom
+                  ? 'bg-[#523624] text-[#F4EDE0]'
+                  : 'bg-[#E9DFCE]/75 hover:bg-[#E1D4BE] text-[#2A1F17]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SlidersHorizontal
+                  className={`w-4 h-4 shrink-0 ${
+                    isCustom ? 'text-[#E2C38B]' : 'text-[#8C6830]'
+                  }`}
+                />
+                <div className="truncate">
+                  <div className="text-sm font-semibold leading-tight">
+                    {t.difficulty.customBoard}
+                  </div>
+                  <div
+                    className={`text-xs mt-0.5 ${
+                      isCustom ? 'text-[#DFCBB5]' : 'text-[#665445]'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {!isUnlocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
-                      <div className="truncate">
-                        <div className="text-sm font-semibold leading-tight">
-                          {levelName}
-                        </div>
-                        <div
-                          className={`text-xs mt-0.5 ${
-                            isCurrent ? 'text-[#DFCBB5]' : 'text-[#665445]'
-                          }`}
-                        >
-                          {t.difficulty.levelSubtitle(
-                            level.positions,
-                            level.colorCount,
-                            level.maxAttempts
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {best !== undefined && (
-                      <span
-                        className={`font-mono text-xs tabular-nums shrink-0 ${
-                          isCurrent ? 'text-[#E2C38B]' : 'text-[#665445]'
-                        }`}
-                      >
-                        {t.difficulty.best(best)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                    {isCustom
+                      ? t.difficulty.levelSubtitle(
+                          config.positions,
+                          config.colorCount,
+                          config.maxAttempts
+                        )
+                      : t.difficulty.customSubtitle}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className={`w-4 h-4 shrink-0 ${
+                  isCustom ? 'text-[#DFCBB5]' : 'text-[#8A7A6B]'
+                }`}
+              />
+            </button>
 
             {/* Quiet footer stats strip */}
             {stats.gamesPlayed > 0 && (
-              <div className="pt-2 mt-1 border-t border-[#523624]/10 flex items-center justify-between text-xs text-[#665445]">
+              <div className="pt-2.5 mt-1 border-t border-[#523624]/10 flex items-center justify-between text-xs text-[#665445]">
                 <span>
                   {t.difficulty.won}{' '}
                   <strong className="font-mono tabular-nums text-[#2A1F17]">
@@ -1060,6 +1051,35 @@ export function App() {
         t={t}
         onTrackCreate={(colors) => trackEvent('challenge_created', { colors })}
         onClose={() => setChallengeOpen(false)}
+      />
+
+      {/* Difficulty selector modal popup */}
+      <DifficultyModal
+        open={difficultyOpen}
+        config={config}
+        stats={stats}
+        t={t}
+        onSelectLevel={(nextCfg, levelId, colors) => {
+          trackEvent('level_selected', { level: levelId, colors });
+          startNewGame(nextCfg);
+        }}
+        onClose={() => setDifficultyOpen(false)}
+      />
+
+      {/* Custom board modal popup */}
+      <CustomBoardModal
+        open={customOpen}
+        currentConfig={config}
+        t={t}
+        onApply={(nextCfg) => {
+          trackEvent('custom_board_started', {
+            positions: nextCfg.positions,
+            colors: nextCfg.colorCount,
+            turns: nextCfg.maxAttempts,
+          });
+          startNewGame(nextCfg);
+        }}
+        onClose={() => setCustomOpen(false)}
       />
     </div>
   );

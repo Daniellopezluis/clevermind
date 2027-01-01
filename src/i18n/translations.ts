@@ -119,7 +119,7 @@ export interface Translations {
     title: (puzzleNumber: number) => string;
     subtitle: string;
     badgeHeader: (puzzleNumber: number) => string;
-    solvedBadge: (turns: number, max: number) => string;
+    solvedBadge: (turns: number) => string;
     triedBadge: string;
   };
   share: {
@@ -148,7 +148,10 @@ export interface Translations {
   };
   difficulty: {
     title: string;
+    modalSubtitle: string;
+    closeAria: string;
     customBoard: string;
+    customSubtitle: string;
     lockedTooltip: string;
     best: (turns: number) => string;
     won: string;
@@ -270,8 +273,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       title: (n) => `Daily Puzzle #${n}`,
       subtitle: 'Same 5-color code for everyone today',
       badgeHeader: (n) => `Daily #${n}`,
-      solvedBadge: (turns, max) => `${turns}/${max}`,
-      triedBadge: 'Done',
+      solvedBadge: (turns) =>
+        `Solved in ${turns} ${turns === 1 ? 'turn' : 'turns'}`,
+      triedBadge: 'Played',
     },
     share: {
       title: 'Share result',
@@ -299,8 +303,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     difficulty: {
       title: 'Difficulty',
+      modalSubtitle: 'Solve each level to unlock more colors',
+      closeAria: 'Close difficulty picker',
       customBoard: 'Custom board',
-      lockedTooltip: 'Crack the previous level to unlock',
+      customSubtitle: 'Pick holes, colors, turns, and repeats',
+      lockedTooltip: 'Solve the previous level to unlock',
       best: (turns) => `Best ${turns}`,
       won: 'Won',
       streak: 'Streak',
@@ -441,7 +448,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       title: (n) => `Reto Diario #${n}`,
       subtitle: 'El mismo código de 5 colores para todos hoy',
       badgeHeader: (n) => `Diario #${n}`,
-      solvedBadge: (turns, max) => `${turns}/${max}`,
+      solvedBadge: (turns) =>
+        `En ${turns} ${turns === 1 ? 'turno' : 'turnos'}`,
       triedBadge: 'Jugado',
     },
     share: {
@@ -470,8 +478,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     difficulty: {
       title: 'Dificultad',
-      customBoard: 'Personalizar',
-      lockedTooltip: 'Descifra el nivel anterior para desbloquear',
+      modalSubtitle: 'Resuelve cada nivel para desbloquear más colores',
+      closeAria: 'Cerrar selector de dificultad',
+      customBoard: 'Tablero personalizado',
+      customSubtitle: 'Elige posiciones, colores, turnos y repeticiones',
+      lockedTooltip: 'Resuelve el nivel anterior para desbloquear',
       best: (turns) => `Mejor ${turns}`,
       won: 'Ganadas',
       streak: 'Racha',
